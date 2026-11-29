@@ -402,29 +402,88 @@ function Hero(p: {
   const ws = h ? windState(h, p.facing) : null
   const breaking = breakingOf(p.score)
   const band = sizeBand(breaking)
-  const surf = surfaceIdx(p.score?.parts?.shape)
   const lvl = best >= 2 ? levelOf(breaking) : null
   const meta = [
     `${p.dayLabel} · ${wd(t, p.now, tz)} ${dayOfMonth(p.now, tz)}`,
     `${t.updated} ${hhmm(p.fetchedS, tz)}`,
     `${t.nextUpdate} ${hhmm(nextPublish(p.now, p.fetchedS), tz)}`,
   ]
+  // Phones: the photo only carries the name, the verdict and the score; the rest sits in a plain
+  // block under it. Wider screens: everything over the photo as before.
+  const metaLine = <p className="font-mono text-[11px] tracking-[0.08em] text-stone2 uppercase">{meta.join(' · ')}</p>
+  const details = (
+    <>
+      {band && (
+        <p className="text-lg font-semibold sm:text-xl">
+          {band.range} m {t.size.atBeach} · {t.size.words[band.idx]}
+        </p>
+      )}
+      {h && (
+        <p className="max-w-[60ch] font-mono text-sm leading-relaxed text-stone2">
+          {t.size.openSea(num(h.waveHeight))} · {num(period, 0)} s{dir != null && ` · ${compass(dir)}`}
+          {h.windSpeed != null && ` — ${ws ? t.wind5[ws.state] : ''} ${Math.round(h.windSpeed)} km/h`}
+          {h.windDirection != null && ` (${windName(h.windDirection)})`}
+        </p>
+      )}
+      {(lvl || p.better) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {lvl && <span className="rounded-[2px] border border-foam/40 px-2 py-0.5 text-xs font-semibold">{t.level[lvl]}</span>}
+          {p.better && (
+            <a href={spotPath(p.better.slug)} onClick={linkClick} className="relative z-10 text-sm font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent">
+              {t.better(p.better.name, p.better.v, t.scale[p.better.v])} →
+            </a>
+          )}
+        </div>
+      )}
+      {p.score?.source === 'ai' && <p className="max-w-[56ch] text-[15px]">{p.score.reason}</p>}
+      {p.score?.source === 'ai' && p.learned && <p className="text-sm text-stone2">{p.learned}</p>}
+      {p.dark != null && <p className="text-sm text-stone2">{t.darkNow(hhmm(p.dark, tz))}</p>}
+
+      <div className="flex flex-wrap items-center gap-2 sm:mt-auto sm:pt-6">
+        <button
+          type="button"
+          onClick={p.onRate}
+          className="flex h-12 items-center rounded-[2px] bg-foam px-6 font-display text-xl font-extrabold tracking-[0.04em] text-abyss uppercase hover:bg-stone2"
+        >
+          {t.rateOpen}
+        </button>
+        <button
+          type="button"
+          onClick={p.onAlert}
+          aria-haspopup="dialog"
+          className={`flex h-12 items-center gap-2 rounded-[2px] border bg-sea/70 px-4 text-[15px] font-semibold hover:border-foam ${p.alertMin != null ? 'border-accent text-accent' : 'border-foam/40 text-foam'}`}
+        >
+          <IconBell size={17} />
+          {p.alertMin != null ? t.alertOn(p.alertMin) : t.alertMe}
+        </button>
+        <button
+          type="button"
+          onClick={p.onSave}
+          aria-pressed={p.favourite}
+          className={`flex h-12 items-center gap-2 rounded-[2px] bg-sea/70 px-4 text-[15px] font-semibold hover:text-foam ${p.favourite ? 'text-accent' : 'text-stone2'}`}
+        >
+          <IconStar size={17} filled={p.favourite} />
+          {p.favourite ? t.saved : t.save}
+        </button>
+      </div>
+    </>
+  )
   return (
-    <section aria-label={p.name} className={`relative isolate overflow-hidden rounded-[2px] ${p.className}`}>
-      <HeroPhoto src={p.design?.photo ?? null} thumb={p.design?.thumb} slug={p.slug} t={t} tone="light" />
-      <div className="relative flex min-h-[460px] flex-col gap-5 p-5 pb-44 sm:min-h-[520px] sm:p-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <section aria-label={p.name} className={`flex flex-col overflow-hidden rounded-[2px] ${p.className}`}>
+      <div className="relative isolate flex min-h-[360px] flex-1 flex-col gap-4 p-5 sm:min-h-[520px] sm:gap-5 sm:p-10">
+        <HeroPhoto src={p.design?.photo ?? null} thumb={p.design?.thumb} slug={p.slug} t={t} tone="light" />
+        <div className="relative flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <div>
             <h2 className="font-display text-[38px] leading-none font-extrabold sm:text-[44px]">{p.name}</h2>
             <p className="mt-1 text-sm text-stone2">{p.design ? `${p.design.beach} · ${p.design.municipality}` : ''}</p>
           </div>
-          <p className="font-mono text-[11px] tracking-[0.08em] text-stone2 uppercase">{meta.join(' · ')}</p>
+          <div className="hidden sm:block">{metaLine}</div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-4">
-          <h1 className="font-display text-[76px] leading-[0.88] font-extrabold uppercase sm:text-[136px]">
+        <div className="relative flex flex-1 flex-col gap-4">
+          <h1 className="font-display text-[64px] leading-[0.88] font-extrabold uppercase sm:text-[136px]">
             {headline}
-            <span className={`mt-2 block text-[38px] leading-[1] normal-case sm:text-[60px] ${VERDICT_TEXT[best]}`}>{second}</span>
+            <span className={`mt-2 block text-[32px] leading-[1] normal-case sm:text-[60px] ${VERDICT_TEXT[best]}`}>{second}</span>
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Pips value={best} size={12} />
@@ -437,61 +496,12 @@ function Hero(p: {
             )}
             {p.score?.source === 'ai' && p.score.simple && <span className="text-sm text-stone2">{t.rulesSaid(p.score.simple.value)}</span>}
           </div>
-          {band && (
-            <p className="text-lg font-semibold sm:text-xl">
-              {band.range} m {t.size.atBeach} · {t.size.words[band.idx]}
-              {surf != null && <span className="font-normal text-stone2"> · {t.surface[surf]}</span>}
-            </p>
-          )}
-          {h && (
-            <p className="max-w-[60ch] font-mono text-sm leading-relaxed text-stone2">
-              {t.size.openSea(num(h.waveHeight))} · {num(period, 0)} s{dir != null && ` · ${compass(dir)}`}
-              {h.windSpeed != null && ` — ${ws ? t.wind5[ws.state] : ''} ${Math.round(h.windSpeed)} km/h`}
-              {h.windDirection != null && ` (${windName(h.windDirection)})`}
-            </p>
-          )}
-          {(lvl || p.better) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {lvl && <span className="rounded-[2px] border border-foam/40 px-2 py-0.5 text-xs font-semibold">{t.level[lvl]}</span>}
-              {p.better && (
-                <a href={spotPath(p.better.slug)} onClick={linkClick} className="relative z-10 text-sm font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent">
-                  {t.better(p.better.name, p.better.v, t.scale[p.better.v])} →
-                </a>
-              )}
-            </div>
-          )}
-          {p.score?.source === 'ai' && <p className="max-w-[56ch] text-[15px]">{p.score.reason}</p>}
-          {p.score?.source === 'ai' && p.learned && <p className="text-sm text-stone2">{p.learned}</p>}
-          {p.dark != null && <p className="text-sm text-stone2">{t.darkNow(hhmm(p.dark, tz))}</p>}
-
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-6">
-            <button
-              type="button"
-              onClick={p.onRate}
-              className="flex h-12 items-center rounded-[2px] bg-foam px-6 font-display text-xl font-extrabold tracking-[0.04em] text-abyss uppercase hover:bg-stone2"
-            >
-              {t.rateOpen}
-            </button>
-            <button
-              type="button"
-              onClick={p.onAlert}
-              aria-haspopup="dialog"
-              className={`flex h-12 items-center gap-2 rounded-[2px] border bg-sea/70 px-4 text-[15px] font-semibold hover:border-foam ${p.alertMin != null ? 'border-accent text-accent' : 'border-foam/40 text-foam'}`}
-            >
-              <IconBell size={17} />
-              {p.alertMin != null ? t.alertOn(p.alertMin) : t.alertMe}
-            </button>
-            <button
-              type="button"
-              onClick={p.onSave}
-              aria-pressed={p.favourite}
-              className={`flex h-12 items-center gap-2 rounded-[2px] bg-sea/70 px-4 text-[15px] font-semibold hover:text-foam ${p.favourite ? 'text-accent' : 'text-stone2'}`}
-            >
-              <IconStar size={17} filled={p.favourite} />
-              {p.favourite ? t.saved : t.save}
-            </button>
-          </div>
+          <div className="hidden sm:contents">{details}</div>
         </div>
+      </div>
+      <div className="flex flex-col gap-4 border-x border-b border-line bg-card p-5 sm:hidden">
+        {metaLine}
+        {details}
       </div>
     </section>
   )
@@ -513,7 +523,6 @@ function Readings(p: {
 }) {
   const { t, hour, day, tz, facing } = p
   const band = sizeBand(breakingOf(p.score))
-  const surf = surfaceIdx(p.score?.parts?.shape)
   const period = hour.swellPeriod ?? hour.wavePeriod
   const dir = hour.swellDirection ?? hour.waveDirection
   const ws = windState(hour, facing)
@@ -543,10 +552,8 @@ function Readings(p: {
               {band ? band.range : num(hour.waveHeight)}
               <span className={unit}>m</span>
             </dd>
-            <dd className="text-[12px] leading-snug text-stone2">
-              {band && <span className="block font-semibold text-foam">{t.size.words[band.idx]}</span>}
-              {surf != null && <span className="block">{t.surface[surf]}</span>}
-              <span className="block text-mist">{t.size.openSea(num(hour.waveHeight))}</span>
+            <dd className="mt-1 h-16 text-foam">
+              <BeachWave meters={breakingOf(p.score)} label={band ? `${band.range} m` : ''} />
             </dd>
           </div>
         )}
@@ -648,6 +655,37 @@ function Readings(p: {
         <DayFacts t={t} hour={hour} day={day} tz={tz} wetsuit={p.score?.physics?.wetsuit ?? null} />
       </dl>
     </section>
+  )
+}
+
+/**
+ * The breaking wave drawn to scale next to a 1.7 m person (20 px per metre), so the height reads
+ * at a glance. Capped at 2.6 m (taller waves just fill the box).
+ */
+function BeachWave({ meters, label }: { meters: number | null; label: string }) {
+  const m = Math.min(2.6, Math.max(0.05, meters ?? 0))
+  const a = m * 20
+  const base = 60
+  return (
+    <svg viewBox="0 0 140 64" className="h-full w-full max-w-[220px]" role="img" aria-label={label}>
+      <path
+        d={`M0 ${base} C 14 ${base} 24 ${base - a} 46 ${base - a} C 62 ${base - a} 66 ${base - a * 0.55} 72 ${base} Z`}
+        fill="currentColor"
+        fillOpacity=".28"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d={`M0 ${base} H140`} stroke="currentColor" strokeWidth="1.4" />
+      {/* person, 1.7 m = 34 px */}
+      <g stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none">
+        <circle cx="118" cy={base - 31} r="3" />
+        <path d={`M118 ${base - 28} V${base - 12} M118 ${base - 12} L114 ${base} M118 ${base - 12} L122 ${base} M113 ${base - 23} L123 ${base - 23}`} />
+      </g>
+      <text x="118" y={base - 37} textAnchor="middle" fill="currentColor" opacity=".6" style={{ font: '500 8px var(--font-mono)' }}>
+        1.7 m
+      </text>
+    </svg>
   )
 }
 
@@ -1104,24 +1142,26 @@ function ShapePic({ idx }: { idx: number }) {
   )
 }
 
-/** One rating as a card: picture, word, 1-5 bar. */
+/** One rating as a card: picture, word, 1-5 bar. Phones: a row (picture left); wider: a column. */
 function RatingCard({ name, value, word, children }: { name: string; value: number; word: string; children: React.ReactNode }) {
   const v = Math.min(5, Math.max(1, Math.round(value)))
   return (
-    <div className="flex flex-col rounded-[4px] border border-line p-3" role="img" aria-label={`${name} ${fmt(value, 1)} / 5: ${word}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-medium text-mist">{name}</span>
-        <span className="font-mono text-sm tnum">
-          {fmt(value, 1)}
-          <span className="text-mist">/5</span>
-        </span>
-      </div>
-      <div className="my-2 grid h-14 place-items-center text-foam">{children}</div>
-      <p className="text-sm leading-tight font-semibold">{word}</p>
-      <div className="mt-2 flex gap-1" aria-hidden>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= v ? PART_BG[v] : 'bg-line'}`} />
-        ))}
+    <div className="flex items-center gap-3 rounded-[4px] border border-line p-3 sm:flex-col sm:items-stretch sm:gap-0" role="img" aria-label={`${name} ${fmt(value, 1)} / 5: ${word}`}>
+      <div className="grid h-14 w-24 shrink-0 place-items-center text-foam sm:order-2 sm:my-2 sm:w-auto">{children}</div>
+      <div className="min-w-0 flex-1 sm:contents">
+        <div className="flex items-baseline justify-between gap-2 sm:order-1">
+          <span className="text-xs font-medium text-mist">{name}</span>
+          <span className="font-mono text-sm tnum">
+            {fmt(value, 1)}
+            <span className="text-mist">/5</span>
+          </span>
+        </div>
+        <p className="mt-1 text-sm leading-tight font-semibold break-words sm:order-3 sm:mt-0">{word}</p>
+        <div className="mt-2 flex gap-1 sm:order-4" aria-hidden>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= v ? PART_BG[v] : 'bg-line'}`} />
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -1164,7 +1204,7 @@ function Why({ className, t, hour, score, facing, win, tz, model }: { className:
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
         <div className="flex flex-col gap-4">
           {parts && (
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
               <RatingCard name={t.waves} value={parts.waves} word={t.wavesNotes[wavesIdx]}>
                 <WavesPic value={parts.waves} />
               </RatingCard>

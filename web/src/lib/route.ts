@@ -17,9 +17,13 @@ const listeners = new Set<() => void>()
 
 /** Go to a screen inside the app (no page load). */
 export function navigate(path: string) {
-  if (path === window.location.pathname && !window.location.hash) return
+  const hadHash = !!window.location.hash
+  if (path === window.location.pathname && !hadHash) return
   window.history.pushState(null, '', path)
   listeners.forEach((l) => l())
+  // pushState drops "#about" / "#privacy" without a hashchange event: send one, or the page
+  // keeps showing About / Privacy and no link seems to work.
+  if (hadHash) window.dispatchEvent(new HashChangeEvent('hashchange'))
   window.scrollTo(0, 0)
 }
 

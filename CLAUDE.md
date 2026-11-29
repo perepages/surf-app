@@ -1352,6 +1352,23 @@ Money
   was printed). The GitHub secret `VAPID_SUBJECT` still says isitworthsurf (only a contact URL
   for push services; works, change when convenient). `og.png` + posters still show the old
   design: re-run `npm run share-kit` after updating its drawing.
+- [x] Step 54 (2026-11-29): phone fixes after I checked 0.8.0 on my phone. **Released as app 0.8.1.**
+  - **About page trapped you**: links back into the app (`navigate()` in `lib/route.ts`) dropped
+    `#about` with pushState, which fires no hashchange, so About stayed on screen. Now a
+    hashchange is sent when a hash was there (same for `#privacy`). Checked: About -> Home and
+    About -> a spot both leave the page.
+  - Phone/tablet top bar (< 1024 px): row 1 = logo, CA/ES/EN, Your surf (as before); row 2 =
+    Home · About on the left, a **Spots button** on the right (shows the current spot's name)
+    opening a menu with **only the 5 spots** (+ town); closes on pick, Escape or a tap outside.
+    The scrolling links row is gone.
+  - Phone spot hero (< 640 px): the photo only carries name, verdict + "Go at", pips + word;
+    date line, size, open-sea/wind line, level, better nearby, AI text and the buttons sit in a
+    plain block under the photo. Wider screens unchanged. Hero no longer repeats the surface word.
+  - Waves reading (all sizes): the body words / surface / open-sea lines are replaced by
+    `BeachWave`: the breaking wave drawn to scale next to a 1.7 m person (20 px per metre,
+    capped at 2.6 m), under the size range.
+  - Why this score on phones: the three picture cards stack, picture left, text right (words no
+    longer overflow). Checked at 390 + 1280 px, no sideways scroll; `tsc`, lint, build pass.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

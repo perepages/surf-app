@@ -1,7 +1,7 @@
 // Pieces shared by the home page and the spot page: top bar (logo, spots, language, your surf),
 // score pips and colours, the duotone photo, wind colours, small helpers.
 
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ErrorBoundary, SectionFailed } from '../components/ErrorBoundary'
 import { prefsSummary, usePrefs } from '../lib/prefs'
 import { linkClick, spotPath } from '../lib/route'
@@ -114,6 +114,21 @@ export function TopBar({ current, page = null }: { current: string | null; page?
   const prefsSet = !!prefsSummary(prefs)
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  // Phone: the spots (+ Home, About, language) live in a menu behind one button.
+  const [menu, setMenu] = useState(false)
+  const menuBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false)
+    const onDown = (e: PointerEvent) => !menuBox.current?.contains(e.target as Node) && setMenu(false)
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onDown)
+    }
+  }, [menu])
+  const currentName = SPOT_DESIGN.find((s) => s.slug === current)?.name
   const onPrefs = () => {
     setLoaded(true)
     setOpen(true)
@@ -157,8 +172,9 @@ export function TopBar({ current, page = null }: { current: string | null; page?
 
   return (
     <header className="text-sm font-medium">
-      {/* Phone */}
-      <div className="flex flex-col gap-2 lg:hidden">
+      {/* Phone / tablet: logo + language + Your surf on top; Home, About and the Spots button
+          (a menu with just the spots) below. */}
+      <div ref={menuBox} className="relative flex flex-col gap-2 lg:hidden">
         <div className="flex items-center justify-between gap-3">
           <a href="/" onClick={linkClick} className="flex min-w-0 shrink items-center gap-2 text-foam" aria-label={t.allSpots}>
             {current && <IconBack size={16} className="shrink-0 text-mist" />}
@@ -169,13 +185,53 @@ export function TopBar({ current, page = null }: { current: string | null; page?
             {settingsIcon}
           </div>
         </div>
-        <nav aria-label={t.nav.menu} className="-mx-4 overflow-x-auto px-4">
-          <ul className="flex min-w-max items-center gap-5 border-b border-line">
-            {pageLinks}
-            <li aria-hidden className="h-4 w-px bg-line" />
-            {spotLinks}
-          </ul>
-        </nav>
+        <div className="flex items-center justify-between gap-3 border-b border-line">
+          <nav aria-label={t.nav.menu}>
+            <ul className="flex">{pageLinks}</ul>
+          </nav>
+          <button
+            type="button"
+            aria-expanded={menu}
+            aria-controls="phone-menu"
+            onClick={() => setMenu((m) => !m)}
+            className={`mb-1 flex h-10 shrink-0 items-center gap-1.5 rounded-[2px] border px-3 text-sm font-semibold ${menu ? 'border-foam text-foam' : 'border-line text-foam'}`}
+          >
+            {currentName ?? t.spots}
+            <IconBack size={14} className={`transition-transform ${menu ? 'rotate-90' : '-rotate-90'}`} />
+          </button>
+        </div>
+        {menu && (
+          <nav
+            id="phone-menu"
+            aria-label={t.spots}
+            className="absolute top-full right-0 z-40 mt-1 w-64 max-w-full rounded-[4px] border border-line bg-card p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
+          >
+            <ul>
+              {SPOT_DESIGN.map((s) => {
+                const on = s.slug === current
+                return (
+                  <li key={s.slug}>
+                    <a
+                      href={spotPath(s.slug)}
+                      onClick={(e) => {
+                        setMenu(false)
+                        linkClick(e)
+                      }}
+                      aria-current={on ? 'page' : undefined}
+                      className={`flex min-h-12 items-center justify-between gap-3 rounded-[2px] px-3 text-base hover:bg-inner ${on ? 'font-semibold text-foam' : 'text-stone2'}`}
+                    >
+                      <span className="flex items-center gap-2">
+                        {on && <span className="size-1.5 rounded-full bg-accent" aria-hidden />}
+                        {s.name}
+                      </span>
+                      <span className="text-xs text-mist">{s.municipality}</span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+        )}
       </div>
 
       {/* Desktop */}
