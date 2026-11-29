@@ -1442,6 +1442,28 @@ Money
   `surfwithai.vercel.app` answers 404; chart, privacy page, physics reasons/warnings and push
   errors are English only; phone hero details exist twice in the page (one hidden); the
   phone spots menu doesn't move focus into the list; `designs/` not committed (local only).
+- [x] Step 56 (2026-11-29, released as app 0.10.0): the three-tier layout from the mockup
+  (https://claude.ai/artifact/KaRKBbFDieKALgTxF7YEAL, chosen by me). Look unchanged (fonts,
+  colours, top bar, both heroes); only where the data sits moved.
+  - Spot page (`SpotScreen.tsx`): hero now full width (the side "readings" box is gone).
+    "Hour by hour" opens with `HourSummary` for the picked hour (time + sky, size at the beach
+    drawn next to a person, open sea, wind with the old `MiniRose` wind/swell rose, tide with
+    `TideMini` + range), then the grid (score bars, waves m, hour, sky, new **wind** row with
+    arrows coloured off/cross/onshore), then "Why 3/5 at 09:00?" (`<details>`, the picture cards
+    and reasons, was its own section). Day tabs now also pick that day's best hour. Then rate,
+    then `MoreTabs`: "This week" (summary + one row per day that opens to 2-hour blocks and "See
+    every hour") | "Spot info" (Swells, `DayCard` = first/last light, water + wetsuit, air, UV,
+    wave power, `BeachCard` = the rose with its colour key, faces, swell window, best wind).
+    Forecast vs surfers unchanged (already open).
+  - Home (`HomePage.tsx`): hero unchanged; spot rows slimmed to one line each (score now, name,
+    size at the beach, wind state + km/h, next good window, AI line, star, "Open"); the per-hour
+    bars, sky/water and crowd left the rows.
+  - Strings EN/CA/ES: `openSea`, `whyAt`, `tabInfo`, `seeHours`, `beach.*`, `hourRows.wind`,
+    `home.openShort`.
+  - Checked in the dev app against the live data at 375 and 1280 px (spot page: summary, rose,
+    tide, grid, Why panel, rate, both tabs, open day rows; home rows), no sideways scroll, no
+    console errors; `tsc`, lint (warnings only), build, parity 400/400, `csp:smoke` (no CSP
+    violations) pass. Not checked on a real phone.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

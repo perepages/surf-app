@@ -1,5 +1,7 @@
-// The spot page: photo hero with the day's verdict, readings for the picked hour (waves, period,
-// wind + rose, power, tide), hour by hour, why this score, rate, next days, forecast vs surfers.
+// The spot page, in three tiers: 1) the photo hero with the day's verdict; 2) hour by hour: one
+// summary of the picked hour (size, open sea, wind + rose, tide) over a grid of every hour, with
+// "why this score" folded under it; 3) rate, then "This week" (days that open) | "Spot info"
+// (swells, the day, the beach), and forecast vs surfers.
 // Scores come from resolveScore (same as everywhere). Strings: ./strings.ts (en / ca / es).
 // Per-spot presentation settings (photo, beach facing, swell window): ./spotDesign.ts.
 
@@ -25,7 +27,7 @@ import { fmt, seriesOf, windowFactor } from '../scoring/physics'
 import { resolveScore } from '../scoring/resolveScore'
 import type { Score, ScoreValue } from '../scoring/types'
 import type { useSpotForecast } from '../useSpotForecast'
-import { IconArrow, IconBell, IconCheck, IconCross, IconDash, IconStar, IconWarn } from './Icons'
+import { IconArrow, IconBack, IconBell, IconCheck, IconCross, IconDash, IconStar, IconWarn } from './Icons'
 import { designFor, type SpotDesign } from './spotDesign'
 import { useLang, windName, type Lang, type Strings } from './strings'
 import { breakingOf, levelOf, nextGoodWindow, sizeBand, surfaceIdx, trainsOf, windState } from './surfWords'
@@ -208,7 +210,7 @@ export function SpotScreen(props: Props) {
       <main className="mt-5 grid grid-cols-1 gap-4 sm:mt-8 lg:grid-cols-12 lg:gap-5">
         {/* Hero: the one dominant element. */}
         <Hero
-          className="lg:col-span-8"
+          className="lg:col-span-12"
           t={t}
           design={design}
           slug={spot.id}
@@ -234,21 +236,6 @@ export function SpotScreen(props: Props) {
           dark={nowHour && !nowHour.isDay ? (forecast.days.map((d) => d.sunrise).find((s): s is number => s != null && s > now) ?? null) : null}
         />
 
-        {focus && (
-          <Readings
-            className="lg:col-span-4"
-            t={t}
-            hour={focus}
-            next={allHours[allHours.indexOf(focus) + 1]}
-            day={days[focusDayIdx]}
-            score={focusScore}
-            tz={tz}
-            facing={facing}
-            window={swellWindow}
-            confirmed={design?.confirmed ?? false}
-          />
-        )}
-
         {days.length > 0 && (
           <HourByHour
             className="lg:col-span-12"
@@ -262,13 +249,28 @@ export function SpotScreen(props: Props) {
             selected={focus?.time ?? null}
             nowTime={nowHour?.time ?? null}
             onPick={setPicked}
+            summary={
+              focus ? (
+                <HourSummary
+                  t={t}
+                  hour={focus}
+                  next={allHours[allHours.indexOf(focus) + 1]}
+                  day={days[focusDayIdx]}
+                  score={focusScore}
+                  tz={tz}
+                  nowTime={nowHour?.time ?? null}
+                  facing={facing}
+                  window={swellWindow}
+                />
+              ) : null
+            }
+            why={
+              focus && focusScore ? (
+                <Why t={t} hour={focus} score={focusScore} facing={facing} win={swellWindow} model={model} />
+              ) : null
+            }
+            whyLabel={focus && focusScore ? t.whyAt(focusScore.value, hhmm(focus.time, tz)) : null}
           />
-        )}
-
-        {focus && <Swells className="lg:col-span-12" t={t} hour={focus} tz={tz} facing={facing} win={swellWindow} />}
-
-        {focus && focusScore && (
-          <Why className="lg:col-span-12" t={t} hour={focus} score={focusScore} facing={facing} win={swellWindow} tz={tz} model={model} />
         )}
 
         <RateBlock
@@ -282,24 +284,38 @@ export function SpotScreen(props: Props) {
           reports={reports}
         />
 
-        {nextDaysList.length > 0 && (
-          <Week
-            className="lg:col-span-12"
-            t={t}
-            todayDay={days[todayIdx]}
-            days={nextDaysList}
-            allHours={allHours}
-            scores={scores}
-            tz={tz}
-            now={now}
-            nowHour={nowHour}
-            facing={facing}
-            onPick={(time) => {
-              setPicked(time)
-              document.getElementById('hours')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }}
-          />
-        )}
+        <MoreTabs
+          className="lg:col-span-12"
+          t={t}
+          week={
+            nextDaysList.length > 0 ? (
+              <Week
+                t={t}
+                todayDay={days[todayIdx]}
+                days={nextDaysList}
+                allHours={allHours}
+                scores={scores}
+                tz={tz}
+                now={now}
+                nowHour={nowHour}
+                facing={facing}
+                onPick={(time) => {
+                  setPicked(time)
+                  document.getElementById('hours')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
+              />
+            ) : null
+          }
+          info={
+            focus ? (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Swells className="lg:col-span-2" t={t} hour={focus} tz={tz} facing={facing} win={swellWindow} />
+                <DayCard t={t} hour={focus} day={days[focusDayIdx]} tz={tz} wetsuit={focusScore?.physics?.wetsuit ?? null} />
+                <BeachCard t={t} hour={focus} facing={facing} window={swellWindow} />
+              </div>
+            ) : null
+          }
+        />
         {chartRows.length > 1 && (
           <NearScreen className="lg:col-span-12 [&>section]:mx-0 [&>section]:rounded-[4px]">
             <ErrorBoundary name="Who called it" fallback={<SectionFailed what="who called it" />}>
@@ -509,152 +525,131 @@ function Hero(p: {
 
 // ---------------------------------------------------------------- readings (waves, period, wind + rose, power, tide)
 
-function Readings(p: {
-  className: string
+/**
+ * The picked hour at a glance, at the top of "Hour by hour": time + sky, size at the beach (drawn
+ * next to a person), open sea, wind with the rose, tide with its small curve. Updates when an
+ * hour is tapped. Phones: two columns, wind and tide full width.
+ */
+function HourSummary(p: {
   t: Strings
   hour: HourConditions
   next: HourConditions | undefined
   day: ForecastDay | undefined
   score: Score | undefined
   tz: string
+  nowTime: number | null
   facing: number
   window: { from: number; to: number } | null
-  confirmed: boolean
 }) {
-  const { t, hour, day, tz, facing } = p
+  const { t, hour, tz, facing } = p
   const band = sizeBand(breakingOf(p.score))
   const period = hour.swellPeriod ?? hour.wavePeriod
   const dir = hour.swellDirection ?? hour.waveDirection
   const ws = windState(hour, facing)
   const rel = ws?.rel ?? null
-  const periodNote = period == null ? null : period < 6 ? t.periodShort : period < 9 ? t.periodMid : t.periodLong
-  const power = wavePower(hour)
   const trend = p.next?.tide != null && hour.tide != null ? (p.next.tide > hour.tide ? t.rising : t.falling) : null
-  const range = day ? tideRangeCm(day.hours) : null
-
-  const cell = 'flex flex-col gap-1 bg-card px-4 py-4 sm:px-5'
-  const label = 'text-xs font-medium text-mist'
-  const big = 'font-mono text-[28px] leading-none font-medium tnum sm:text-[32px]'
-  const unit = 'ml-1 text-base text-mist'
+  const range = p.day ? tideRangeCm(p.day.hours) : null
+  const sky = skyOf(hour)
+  const chance = hour.precipProb != null && hour.precipProb >= SHOW_RAIN_FROM ? hour.precipProb : null
+  const isToday = p.nowTime != null && localDate(p.nowTime, tz) === localDate(hour.time, tz)
+  const label = 'font-mono text-[10.5px] tracking-[0.08em] text-mist uppercase'
+  const big = 'font-mono text-[22px] leading-tight font-medium tnum'
+  const unit = 'ml-1 text-[13px] text-mist'
+  const small = 'text-[12.5px] text-stone2'
 
   return (
-    <section aria-label={t.at(hhmm(hour.time, tz))} className={`flex flex-col overflow-hidden rounded-[4px] border border-line bg-card ${p.className}`}>
-      <p className="border-b border-line px-5 py-3 font-mono text-[11px] tracking-[0.08em] text-mist uppercase">
-        {wd(t, hour.time, tz)} · {t.at(hhmm(hour.time, tz))}
-      </p>
-      <dl className="grid flex-1 grid-cols-2 gap-px bg-line">
-        {hour.waveHeight != null && (
-          <div className={cell}>
-            <dt className={label}>
-              {t.waves} · {t.size.atBeach}
-            </dt>
-            <dd className={big}>
-              {band ? band.range : num(hour.waveHeight)}
-              <span className={unit}>m</span>
-            </dd>
-            <dd className="mt-1 h-16 text-foam">
-              <BeachWave meters={breakingOf(p.score)} label={band ? `${band.range} m` : ''} />
-            </dd>
-          </div>
+    <div
+      aria-live="polite"
+      className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 border-b border-line pb-5 lg:grid-cols-[0.7fr_1.25fr_0.95fr_1.75fr_1.45fr] lg:items-start lg:gap-x-6"
+    >
+      <div>
+        <p className={label}>{isToday ? t.today : `${wd(t, hour.time, tz)} ${dayOfMonth(hour.time, tz)}`}</p>
+        <p className="font-mono text-[28px] leading-tight font-medium tnum">{hhmm(hour.time, tz)}</p>
+        {sky && (
+          <p className={`mt-0.5 flex items-center gap-1.5 ${small}`}>
+            <WeatherIcon sky={sky} night={!hour.isDay} size={16} />
+            {t.sky[sky]}
+            {chance != null && <span className="font-mono">{chance}%</span>}
+          </p>
         )}
-        {period != null && (
-          <div className={cell}>
-            <dt className={label}>{t.period}</dt>
-            <dd className={big}>
-              {num(period, 0)}
-              <span className={unit}>s</span>
-            </dd>
-            <dd className="text-[12px] leading-snug text-stone2">
-              {periodNote}
-              {dir != null && <span className="block text-mist">{t.from(compass(dir), windName(dir))}</span>}
-            </dd>
-          </div>
-        )}
+      </div>
 
-        {/* Wind, with the rose right where wind is first read. */}
-        {hour.windSpeed != null && (
-          <div className={`${cell} col-span-2`}>
-            <dt className={label}>{t.wind}</dt>
-            <dd className="flex items-center justify-between gap-3">
-              <div className="flex flex-col gap-2">
-                <span className={big}>
-                  {Math.round(hour.windSpeed)}
-                  <span className={unit}>km/h</span>
-                  <span className="ml-2 text-base text-mist">{kmhToKn(hour.windSpeed)} kn</span>
-                </span>
-                {ws && <span className={`self-start rounded-[2px] px-2 py-0.5 text-xs font-bold ${REL_TAG[ws.rel]}`}>{t.wind5[ws.state]}</span>}
-                {hour.windDirection != null && (
-                  <span className={`flex items-center gap-1 text-sm ${rel ? REL_TEXT[rel] : 'text-mist'}`}>
-                    <IconArrow size={15} rotate={(hour.windDirection + 180) % 360} />
-                    {windName(hour.windDirection)} · {compass(hour.windDirection)}
-                  </span>
-                )}
-                {hour.windGusts != null && <span className="font-mono text-[12px] text-mist">{t.gust(Math.round(hour.windGusts))}</span>}
+      <div>
+        <p className={label}>
+          {t.waves} · {t.size.atBeach}
+        </p>
+        <div className="flex items-end gap-3">
+          <p className={`${big} whitespace-nowrap`}>
+            {band ? band.range : num(hour.waveHeight)}
+            <span className={unit}>m</span>
+          </p>
+          <span className="block h-11 w-20 min-w-0 shrink text-foam sm:w-24">
+            <BeachWave meters={breakingOf(p.score)} label={band ? `${band.range} m` : ''} />
+          </span>
+        </div>
+        {band && <p className={small}>{t.size.words[band.idx]}</p>}
+      </div>
+
+      {hour.waveHeight != null && (
+        <div className="col-span-2 sm:col-span-1">
+          <p className={label}>{t.openSea}</p>
+          <p className={big}>
+            {num(hour.waveHeight)}
+            <span className={unit}>m</span>
+            {period != null && (
+              <>
+                <span className="ml-3">{num(period, 0)}</span>
+                <span className={unit}>s</span>
+              </>
+            )}
+          </p>
+          {dir != null && <p className={small}>{t.from(compass(dir), windName(dir))}</p>}
+        </div>
+      )}
+
+      {hour.windSpeed != null && (
+        <div className="col-span-2 flex items-center justify-between gap-3 lg:col-span-1 lg:justify-start">
+          <div className="flex flex-col gap-1">
+            <p className={label}>{t.wind}</p>
+            <p className={big}>
+              {Math.round(hour.windSpeed)}
+              <span className={unit}>km/h</span>
+              <span className="ml-2 text-[13px] text-mist">{kmhToKn(hour.windSpeed)} kn</span>
+            </p>
+            {hour.windDirection != null && (
+              <p className={`flex items-center gap-1 text-[13px] ${rel ? REL_TEXT[rel] : 'text-mist'}`}>
+                <IconArrow size={14} rotate={(hour.windDirection + 180) % 360} />
+                {windName(hour.windDirection)} · {compass(hour.windDirection)}
+              </p>
+            )}
+            {ws && <span className={`self-start rounded-[2px] px-2 py-0.5 text-xs font-bold ${REL_TAG[ws.rel]}`}>{t.wind5[ws.state]}</span>}
+            {hour.windGusts != null && <p className="font-mono text-[12px] text-mist">{t.gust(Math.round(hour.windGusts))}</p>}
+          </div>
+          <MiniRose t={t} facing={facing} window={p.window} swell={dir} wind={hour.windDirection} rel={rel} className="size-[112px] shrink-0" />
+        </div>
+      )}
+
+      {hour.tide != null && (
+        <div className="col-span-2 flex items-end gap-4 lg:col-span-1">
+          <div className="shrink-0">
+            <p className={label}>{t.tide}</p>
+            <p className={big}>
+              {tideCm(hour.tide)}
+              <span className={unit}>cm</span>
+            </p>
+            {trend && <p className={small}>{trend}</p>}
+          </div>
+          {p.day && (
+            <div className="min-w-0 flex-1">
+              <div className="max-w-[220px] overflow-hidden">
+                <TideMini hours={p.day.hours} now={hour.time} timezone={tz} />
               </div>
-              <MiniRose t={t} facing={facing} window={p.window} swell={dir} wind={hour.windDirection} rel={rel} />
-            </dd>
-            <dd>
-              <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-stone2" aria-label={t.keyTitle}>
-                <li className="flex items-center gap-1.5">
-                  <span className="h-[3px] w-4 rounded bg-foam" aria-hidden />
-                  {t.keySwell}
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="flex h-[5px] w-6 overflow-hidden rounded" aria-hidden>
-                    <span className="flex-1 bg-glass" />
-                    <span className="flex-1 bg-sand" />
-                    <span className="flex-1 bg-coral" />
-                  </span>
-                  {t.keyWind}
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="size-3 rounded-[2px] border border-foam/50 bg-foam/15" aria-hidden />
-                  {t.keyWindow}
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="w-4 border-t border-dashed border-mist" aria-hidden />
-                  {t.keyFacing}
-                </li>
-              </ul>
-            </dd>
-            {!p.confirmed && (
-              <dd className="flex items-center gap-1.5 font-mono text-[10px] text-mist">
-                <IconWarn size={12} /> {t.roseToConfirm}
-              </dd>
-            )}
-          </div>
-        )}
-
-        {power && (
-          <div className={cell}>
-            <dt className={label}>{t.power}</dt>
-            <dd className={big}>
-              {power.kw.toFixed(1)}
-              <span className={unit}>kW/m</span>
-            </dd>
-            <dd className="flex items-center gap-2 text-[12px] font-semibold">
-              <PowerMeter level={power.level} />
-              {t.powerWords[power.level]}
-            </dd>
-          </div>
-        )}
-        {hour.tide != null && (
-          <div className={cell}>
-            <dt className={label}>{t.tide}</dt>
-            <dd className="font-mono text-lg leading-none font-medium tnum">
-              {tideCm(hour.tide)} cm <span className="text-xs text-mist">{trend}</span>
-            </dd>
-            {day && (
-              <dd className="max-w-full overflow-hidden">
-                <TideMini hours={day.hours} now={hour.time} timezone={tz} />
-              </dd>
-            )}
-            {range != null && <dd className="text-[11px] text-mist">{t.tideRange(range)}</dd>}
-          </div>
-        )}
-        <DayFacts t={t} hour={hour} day={day} tz={tz} wetsuit={p.score?.physics?.wetsuit ?? null} />
-      </dl>
-    </section>
+              {range != null && <p className="text-[11px] text-mist">{t.tideRange(range)}</p>}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -689,33 +684,110 @@ function BeachWave({ meters, label }: { meters: number | null; label: string }) 
   )
 }
 
-/** The surf day at a glance: first/last light, water + wetsuit, air, UV with advice. */
-function DayFacts({ t, hour, day, tz, wetsuit }: { t: Strings; hour: HourConditions; day: ForecastDay | undefined; tz: string; wetsuit: string | null }) {
+/** The surf day at a glance: first/last light, water + wetsuit, air, UV with advice, wave power. */
+function DayCard({ t, hour, day, tz, wetsuit }: { t: Strings; hour: HourConditions; day: ForecastDay | undefined; tz: string; wetsuit: string | null }) {
   const d = t.daySun
   // First/last light ~ 30 min before sunrise / after sunset (civil twilight on this coast).
   const first = day?.sunrise != null ? day.sunrise - 30 * 60 : null
   const last = day?.sunset != null ? day.sunset + 30 * 60 : null
   const uvs = day ? day.hours.map((h) => h.uvIndex).filter((x): x is number => x != null) : []
   const uv = uvs.length ? Math.max(...uvs) : null
-  const facts: [string, string, string | null][] = []
+  const power = wavePower(hour)
+  const facts: [string, React.ReactNode, React.ReactNode][] = []
   if (first != null && last != null) facts.push([`${d.firstLight} · ${d.lastLight}`, `${hhmm(first, tz)} – ${hhmm(last, tz)}`, null])
   if (hour.seaTemp != null) facts.push([d.water, `${fmt(hour.seaTemp)}°C`, wetsuit ? `${d.wetsuit} ${wetsuit}` : null])
   if (hour.airTemp != null) facts.push([d.air, `${fmt(hour.airTemp)}°C`, null])
   if (uv != null) facts.push([d.uv, fmt(uv), d.uvAdvice[uv < 3 ? 0 : uv < 6 ? 1 : 2]])
+  if (power)
+    facts.push([
+      t.power,
+      `${power.kw.toFixed(1)} kW/m`,
+      <span key="p" className="flex items-center gap-2">
+        <PowerMeter level={power.level} />
+        {t.powerWords[power.level]}
+      </span>,
+    ])
   if (!facts.length) return null
   return (
-    <div className="col-span-2 flex flex-col gap-2 bg-card px-4 py-4 sm:px-5">
-      <dt className="text-xs font-medium text-mist">{d.title}</dt>
-      <dd className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+    <section aria-labelledby="day-title" className="rounded-[4px] bg-card p-5 sm:p-6">
+      <h3 id="day-title" className="font-mono text-[11px] tracking-[0.1em] text-mist uppercase">
+        {d.title}
+      </h3>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
         {facts.map(([k, v, note]) => (
           <div key={k}>
-            <p className="text-[11px] text-mist">{k}</p>
-            <p className="font-mono text-[15px] leading-tight tnum">{v}</p>
-            {note && <p className="text-[11px] text-stone2">{note}</p>}
+            <dt className="text-[12px] text-mist">{k}</dt>
+            <dd className="font-mono text-[17px] leading-tight tnum">{v}</dd>
+            {note && <dd className="text-[12px] text-stone2">{note}</dd>}
           </div>
         ))}
-      </dd>
-    </div>
+      </dl>
+    </section>
+  )
+}
+
+/** The beach: the wind/swell rose with its colour key, where the beach faces, the swell window. */
+function BeachCard(p: { t: Strings; hour: HourConditions; facing: number; window: { from: number; to: number } | null }) {
+  const { t, hour, facing } = p
+  const dir = hour.swellDirection ?? hour.waveDirection
+  const ws = windState(hour, facing)
+  const b = t.beach
+  const best = (facing + 180) % 360
+  return (
+    <section aria-labelledby="beach-title" className="rounded-[4px] bg-card p-5 sm:p-6">
+      <h3 id="beach-title" className="font-mono text-[11px] tracking-[0.1em] text-mist uppercase">
+        {b.title}
+      </h3>
+      <div className="mt-3 flex flex-wrap items-center gap-5">
+        <MiniRose t={t} facing={facing} window={p.window} swell={dir} wind={hour.windDirection} rel={ws?.rel ?? null} />
+        <dl className="grid min-w-[10rem] flex-1 gap-3">
+          <div>
+            <dt className="text-[12px] text-mist">{b.faces}</dt>
+            <dd className="font-mono text-[17px] tnum">
+              {compass(facing)} {Math.round(facing)}°
+            </dd>
+          </div>
+          {p.window && (
+            <div>
+              <dt className="text-[12px] text-mist">{b.window}</dt>
+              <dd className="font-mono text-[17px] tnum">
+                {Math.round(p.window.from)}–{Math.round(p.window.to)}°
+              </dd>
+              <dd className="text-[12px] text-stone2">{b.range(compass(p.window.from), compass(p.window.to))}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="text-[12px] text-mist">{b.bestWind}</dt>
+            <dd className="font-mono text-[17px]">
+              {compass(best)} · {windName(best)}
+            </dd>
+            <dd className="text-[12px] text-stone2">{b.bestWindSub}</dd>
+          </div>
+        </dl>
+      </div>
+      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-stone2" aria-label={t.keyTitle}>
+        <li className="flex items-center gap-1.5">
+          <span className="h-[3px] w-4 rounded bg-foam" aria-hidden />
+          {t.keySwell}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="flex h-[5px] w-6 overflow-hidden rounded" aria-hidden>
+            <span className="flex-1 bg-glass" />
+            <span className="flex-1 bg-sand" />
+            <span className="flex-1 bg-coral" />
+          </span>
+          {t.keyWind}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="size-3 rounded-[2px] border border-foam/50 bg-foam/15" aria-hidden />
+          {t.keyWindow}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="w-4 border-t border-dashed border-mist" aria-hidden />
+          {t.keyFacing}
+        </li>
+      </ul>
+    </section>
   )
 }
 
@@ -781,7 +853,7 @@ function Swells({ className, t, hour, tz, facing, win }: { className: string; t:
   )
 }
 
-// ---------------------------------------------------------------- wind rose (small, inside the wind reading)
+// ---------------------------------------------------------------- wind rose (in the hour summary and in Spot info)
 
 const C = 120
 const pt = (deg: number, r: number) => {
@@ -819,7 +891,7 @@ function Arrow({ deg, color, width }: { deg: number; color: string; width: numbe
  * from the sea), cross-shore in sand. Inner ring = the swell window. Arrows: wind (coloured by
  * how it hits this beach) and swell (foam).
  */
-function MiniRose(p: { t: Strings; facing: number; window: { from: number; to: number } | null; swell: number | null; wind: number | null; rel: string | null }) {
+function MiniRose(p: { t: Strings; facing: number; window: { from: number; to: number } | null; swell: number | null; wind: number | null; rel: string | null; className?: string }) {
   const { t, facing } = p
   const off = (facing + 180) % 360
   const [bx, by] = pt(facing, 50)
@@ -828,7 +900,7 @@ function MiniRose(p: { t: Strings; facing: number; window: { from: number; to: n
     p.wind != null ? `${compass(p.wind)} (${windName(p.wind)})${p.rel ? `, ${t.rel[p.rel]}` : ''}` : t.none,
   )
   return (
-    <svg viewBox="0 0 240 240" className="size-[148px] shrink-0 sm:size-[168px]" role="img" aria-label={aria}>
+    <svg viewBox="0 0 240 240" className={p.className ?? 'size-[148px] shrink-0 sm:size-[168px]'} role="img" aria-label={aria}>
       {/* wind quality band */}
       <path d={sectorPath(off - 45, off + 45, 80, 94)} fill="var(--pos)" fillOpacity=".75" />
       <path d={sectorPath(facing - 45, facing + 45, 80, 94)} fill="var(--neg)" fillOpacity=".75" />
@@ -881,6 +953,9 @@ function HourByHour(p: {
   selected: number | null
   nowTime: number | null
   onPick: (time: number) => void
+  summary: React.ReactNode
+  why: React.ReactNode
+  whyLabel: string | null
 }) {
   const { t, tz, scores } = p
   const [dayIdx, setDayIdx] = useState(p.dayIdx)
@@ -924,7 +999,12 @@ function HourByHour(p: {
                 type="button"
                 role="tab"
                 aria-selected={i === dayIdx}
-                onClick={() => setDayIdx(i)}
+                onClick={() => {
+                  setDayIdx(i)
+                  // Show that day's best daylight hour in the summary.
+                  const r = bestRun(daylight(d).filter((h) => h.isDay), scores)
+                  if (r) p.onPick(r.start.time)
+                }}
                 className={`h-10 shrink-0 rounded-[2px] px-3 text-sm font-medium whitespace-nowrap ${i === dayIdx ? 'bg-foam text-abyss' : 'text-mist hover:text-foam'}`}
               >
                 {i === 0 ? t.today : `${wd(t, noon, tz)} ${dayOfMonth(noon, tz)}`}
@@ -933,6 +1013,8 @@ function HourByHour(p: {
           })}
         </div>
       </div>
+
+      {p.summary}
 
       {/* Every row has its name on the left, so the bar numbers read as scores and the metres as metres. */}
       <div className="mt-6 flex flex-col">
@@ -1009,6 +1091,20 @@ function HourByHour(p: {
             })}
           </div>
         </div>
+        <div className="grid grid-cols-[3.4rem_minmax(0,1fr)] gap-x-2 sm:grid-cols-[4.5rem_minmax(0,1fr)] mt-1 items-center">
+          <span className="text-[10px] leading-tight text-mist sm:text-[11px]">{t.hourRows.wind}</span>
+          {/* Wind: arrow coloured by how it hits this beach */}
+          <div className="grid gap-1 sm:gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} aria-hidden>
+            {hours.map((h) => {
+              const ws = windState(h, p.facing)
+              return (
+                <span key={h.time} className={`flex h-6 items-center justify-center ${ws ? REL_TEXT[ws.rel] : 'text-mist'} ${h.isDay ? '' : 'opacity-60'}`}>
+                  {h.windDirection != null && <IconArrow size={14} rotate={(h.windDirection + 180) % 360} />}
+                </span>
+              )
+            })}
+          </div>
+        </div>
         <div className="grid grid-cols-[3.4rem_minmax(0,1fr)] gap-x-2 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
           <span aria-hidden />
           {/* Best window bracket + embat marker */}
@@ -1048,6 +1144,16 @@ function HourByHour(p: {
           {t.rainKey}
         </li>
       </ul>
+
+      {p.why && p.whyLabel && (
+        <details className="group mt-4 rounded-[2px] bg-inner">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+            {p.whyLabel}
+            <IconBack size={16} className="-rotate-90 text-mist transition-transform group-open:rotate-90" />
+          </summary>
+          <div className="px-4 pb-5">{p.why}</div>
+        </details>
+      )}
     </section>
   )
 }
@@ -1176,7 +1282,7 @@ function comfortSky(value: number, key: string): Sky {
   return value >= 4.5 ? 'clear' : value >= 3.5 ? 'partly' : 'cloudy'
 }
 
-function Why({ className, t, hour, score, facing, win, tz, model }: { className: string; t: Strings; hour: HourConditions; score: Score; facing: number; win: { from: number; to: number } | null; tz: string; model: ModelInfo | null }) {
+function Why({ t, hour, score, facing, win, model }: { t: Strings; hour: HourConditions; score: Score; facing: number; win: { from: number; to: number } | null; model: ModelInfo | null }) {
   const reasons = reasonsFor(t, hour, score, facing, win)
   const trust = model?.active && model.compared > 0 ? model : null
   const filled = trust ? Math.round((trust.aiCloser / trust.compared) * 10) : 0
@@ -1192,16 +1298,8 @@ function Why({ className, t, hour, score, facing, win, tz, model }: { className:
   const wavesIdx = !parts ? 0 : parts.waves < 1.5 ? 0 : parts.waves < 2.5 ? 1 : parts.waves < 3.5 ? 2 : parts.waves < 4.5 ? 3 : 4
 
   return (
-    <section aria-labelledby="why-title" className={`rounded-[4px] border border-line bg-card p-5 sm:p-7 ${className}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="why-title" className="font-display text-[34px] leading-none font-extrabold sm:text-[40px]">
-          {t.why}
-        </h2>
-        <span className="font-mono text-[12px] text-mist">
-          {hhmm(hour.time, tz)} · {score.value} {t.outOf}
-        </span>
-      </div>
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+    <div aria-label={t.why} className="pt-2">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
         <div className="flex flex-col gap-4">
           {parts && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
@@ -1268,7 +1366,7 @@ function Why({ className, t, hour, score, facing, win, tz, model }: { className:
           )}
         </div>
       </div>
-    </section>
+    </div>
   )
 }
 
@@ -1342,7 +1440,6 @@ function dayWord(t: Strings, unix: number, now: number, tz: string): string {
 }
 
 function Week(p: {
-  className: string
   t: Strings
   todayDay: ForecastDay | undefined
   days: ForecastDay[]
@@ -1355,6 +1452,14 @@ function Week(p: {
   onPick: (time: number) => void
 }) {
   const { t, days, scores, tz, now } = p
+  const [open, setOpen] = useState<Set<string>>(() => new Set(days[0] ? [days[0].date] : []))
+  const toggle = (date: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(date)) next.delete(date)
+      else next.add(date)
+      return next
+    })
   const valueOf = (h: HourConditions) => scoreOf(scores, h)
   const sizeText = (h: HourConditions) => {
     const b = sizeBand(breakingOf(scores.get(h.time)))
@@ -1385,51 +1490,134 @@ function Week(p: {
   else lines.push(t.week.steady)
 
   return (
-    <section aria-labelledby="next-title" className={`rounded-[4px] border border-line bg-card p-5 sm:p-7 ${p.className}`}>
-      <h2 id="next-title" className="font-display text-[34px] leading-none font-extrabold sm:text-[40px]">
-        {t.week.title}
-      </h2>
-      <p className="mt-3 max-w-[70ch] text-[15px] leading-relaxed">{lines.join(' ')}</p>
-      <ul className="mt-5 divide-y divide-line sm:grid sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0 lg:grid-cols-4">
+    <div className="pt-4">
+      <p className="max-w-[70ch] text-[15px] leading-relaxed">{lines.join(' ')}</p>
+      <ul className="mt-4 border-t border-line">
         {days.map((d) => {
-          const run = bestRun(daylight(d).filter((h) => h.isDay), scores)
+          const light = daylight(d).filter((h) => h.isDay)
+          const run = bestRun(light, scores)
           if (!run) return null
           const noon = noonOf(d)
           const when = run.best <= 1 ? t.noGoodHour : run.all ? t.allDay : t.bestAt(hh(run.start.time, tz), hh(run.end.time + 3600, tz))
-          const band = sizeBand(breakingOf(scores.get(run.start.time)))
-          const { sky, rainChance } = daySky(daylight(d).filter((h) => h.isDay))
-          const skyLabel = sky ? `${t.sky[sky]}${rainChance != null && rainChance >= SHOW_RAIN_FROM ? `, ${t.rainChance(rainChance)}` : ''}` : ''
+          const maxB = Math.max(0, ...light.map((h) => breakingOf(scores.get(h.time)) ?? 0))
+          const band = sizeBand(maxB)
+          const { sky, rainChance } = daySky(light)
+          const skyText = sky ? `${t.sky[sky]}${rainChance != null && rainChance >= SHOW_RAIN_FROM ? `, ${t.rainChance(rainChance)}` : ''}` : ''
+          const at = run.start
+          const ws = windState(at, p.facing)
+          const isOpen = open.has(d.date)
+          const blocks = light.filter((h) => hourNum(h, tz) % 2 === 0)
           return (
-            <li key={d.date} className="sm:border-t sm:border-line">
-              <button type="button" onClick={() => p.onPick(run.start.time)} className="flex w-full items-start gap-4 py-3.5 text-left hover:text-foam sm:flex-col sm:gap-2">
-                <span className="w-16 shrink-0 sm:w-auto">
+            <li key={d.date} className="border-b border-line">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={`day-${d.date}`}
+                onClick={() => toggle(d.date)}
+                className="grid min-h-[60px] w-full grid-cols-[3.4rem_minmax(0,1fr)_auto_auto_1.1rem] items-center gap-x-2.5 py-2 text-left sm:grid-cols-[4.5rem_minmax(0,1fr)_auto_auto_1.1rem] sm:gap-x-4"
+              >
+                <span className="leading-tight">
                   <span className="block font-semibold">{wd(t, noon, tz)}</span>
                   <span className="font-mono text-xs text-mist">{dayOfMonth(noon, tz)}</span>
                 </span>
-                <span className="flex flex-1 flex-col gap-1">
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <Pips value={run.best} />
-                    <span className={`text-sm font-semibold ${VERDICT_TEXT[run.best]}`}>{t.scale[run.best]}</span>
-                    {sky && (
-                      <span className="flex items-center gap-1" title={skyLabel}>
-                        <WeatherIcon sky={sky} size={18} />
-                        {rainChance != null && rainChance >= SHOW_RAIN_FROM && <span className="font-mono text-xs text-foam">{rainChance}%</span>}
-                        <span className="sr-only">{skyLabel}</span>
-                      </span>
-                    )}
+                <span className="min-w-0">
+                  <span className="block font-mono text-[15px] tnum">{band ? `${band.range} m` : '–'}</span>
+                  <span className="block truncate text-[12.5px] text-mist">
+                    {when}
+                    {band ? ` · ${t.size.words[band.idx]}` : ''}
                   </span>
-                  {band && (
-                    <span className="text-sm">
-                      {band.range} m · {t.size.words[band.idx]}
+                </span>
+                <span className="flex items-center gap-1.5 font-mono text-[12.5px] text-stone2" title={skyText}>
+                  {sky && <WeatherIcon sky={sky} size={18} />}
+                  {at.windDirection != null && (
+                    <span className={ws ? REL_TEXT[ws.rel] : 'text-mist'}>
+                      <IconArrow size={15} rotate={(at.windDirection + 180) % 360} />
                     </span>
                   )}
-                  <span className="font-mono text-xs text-stone2">{when}</span>
+                  {at.windSpeed != null && Math.round(at.windSpeed)}
+                  <span className="sr-only">{skyText}</span>
                 </span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${BAR_BG[run.best]}`}>{t.scale[run.best]}</span>
+                <IconBack size={16} className={`text-mist transition-transform ${isOpen ? 'rotate-90' : '-rotate-90'}`} />
               </button>
+              {isOpen && (
+                <div id={`day-${d.date}`} className="pb-4">
+                  <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(1, blocks.length)}, minmax(0, 1fr))` }}>
+                    {blocks.map((h) => {
+                      const v = scoreOf(scores, h)
+                      const b = breakingOf(scores.get(h.time))
+                      const hw = windState(h, p.facing)
+                      const hs = skyOf(h)
+                      return (
+                        <div key={h.time} className="flex flex-col items-center gap-1 rounded-[2px] bg-card px-1 py-2 text-center">
+                          <span className="font-mono text-[11px] text-mist">{hh(h.time, tz)}h</span>
+                          <span className={`grid size-6 place-items-center rounded-[2px] font-mono text-xs ${BAR_BG[v]}`}>{v}</span>
+                          <span className="font-mono text-[12.5px] tnum">{b == null ? '–' : num(b, 1)} m</span>
+                          {h.windSpeed != null && (
+                            <span className={`flex items-center gap-0.5 font-mono text-[11px] ${hw ? REL_TEXT[hw.rel] : 'text-mist'}`}>
+                              {h.windDirection != null && <IconArrow size={12} rotate={(h.windDirection + 180) % 360} />}
+                              {Math.round(h.windSpeed)}
+                            </span>
+                          )}
+                          {hs && <WeatherIcon sky={hs} size={14} />}
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <p className="mt-2.5 text-[13.5px] text-stone2">
+                    {skyText && `${skyText}. `}
+                    <button type="button" onClick={() => p.onPick(run.start.time)} className="font-semibold text-foam underline decoration-accent decoration-2 underline-offset-4">
+                      {t.seeHours} →
+                    </button>
+                  </p>
+                </div>
+              )}
             </li>
           )
         })}
       </ul>
+    </div>
+  )
+}
+
+/** "This week" | "Spot info": the week's days that open, and the slower-changing spot details. */
+function MoreTabs(p: {
+  className: string
+  t: Strings
+  week: React.ReactNode
+  info: React.ReactNode
+}) {
+  const { t } = p
+  const [tab, setTab] = useState<'week' | 'info'>('week')
+  const tabs = [
+    ['week', t.week.title],
+    ['info', t.tabInfo],
+  ] as const
+  return (
+    <section aria-label={`${t.week.title} · ${t.tabInfo}`} className={p.className}>
+      <div role="tablist" className="flex gap-6 border-b border-line">
+        {tabs.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            id={`tab-${k}`}
+            aria-selected={tab === k}
+            aria-controls={`panel-${k}`}
+            onClick={() => setTab(k)}
+            className={`-mb-px min-h-12 border-b-[3px] font-display text-[26px] leading-none font-extrabold sm:text-[30px] ${tab === k ? 'border-foam text-foam' : 'border-transparent text-mist hover:text-foam'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="panel-week" aria-labelledby="tab-week" hidden={tab !== 'week'}>
+        {p.week}
+      </div>
+      <div role="tabpanel" id="panel-info" aria-labelledby="tab-info" hidden={tab !== 'info'} className="pt-4">
+        {p.info}
+      </div>
     </section>
   )
 }
+
