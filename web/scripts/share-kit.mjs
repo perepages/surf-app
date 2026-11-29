@@ -32,10 +32,12 @@ const CHROME =
   ].find((p) => existsSync(p))
 if (!CHROME) throw new Error('Chrome not found: set CHROME_PATH')
 
-// App colours (src/index.css).
+// App colours (src/index.css, MeridianSwell palette since 0.8.0). `abyss` = the dark panel
+// background (slate blue), `ink` = dark text on white paper and on the score chips.
 const C = {
-  abyss: '#031b26', deep: '#072f3f', kelp: '#0f5257', water: '#0c4150', foam: '#e6f2ee',
-  mist: '#8fb3bc', glass: '#5fe3c0', sand: '#f4c95d', s: ['#24434f', '#2f6f78', '#3fa79a', '#5fe3c0', '#c9ffec'],
+  abyss: '#3f5b63', deep: '#36515a', kelp: '#2f4850', water: '#2a434a', foam: '#f2f4f3',
+  mist: '#c6d3d6', glass: '#f8c672', sand: '#f8c672', ink: '#263f47',
+  s: ['#ff7a66', '#f4c95d', '#3fa79a', '#5fe3c0', '#8b5cf6'],
 }
 const SHORT = RATE_URL.replace(/^https?:\/\//, '')
 const HEADLINE = 'How were the waves today?'
@@ -51,24 +53,20 @@ body { font-family: 'Familjen Grotesk', system-ui, sans-serif; }
 .display { font-family: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif; font-weight: 800; text-transform: uppercase; line-height: .9; letter-spacing: .005em; }
 `
 
-/** The app icon's breaking wave in a wide scene (viewBox 1200 x 420). No sky: the page colour shows through. */
+/** Calm swell lines along the bottom (viewBox 1200 x 420). No sky: the page colour shows through. */
 const wave = () => `
 <svg viewBox="0 0 1200 420" preserveAspectRatio="xMaxYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <path d="M0 300 C180 268 340 276 500 300 C680 328 860 326 1000 290 C1080 270 1140 262 1200 266 L1200 420 L0 420 Z" fill="${C.kelp}"/>
-  <path d="M0 360 C220 348 420 352 640 362 L1200 362 L1200 420 L0 420 Z" fill="${C.glass}" opacity=".35"/>
-  <g transform="translate(688 -2)">
-    <path d="M-688 372 L0 372 C140 372 182 330 200 268 C222 192 292 140 364 152 C424 162 456 214 436 262
-             C422 296 378 302 360 276 C346 256 360 230 384 234 C372 212 334 208 308 234 C272 270 280 352 360 370
-             L512 370 L512 422 L-688 422 Z" fill="${C.glass}"/>
-  </g>
-  <rect y="408" width="1200" height="12" fill="${C.water}"/>
+  <path d="M0 250 C150 220 300 220 450 250 C600 280 750 280 900 250 C1050 220 1150 222 1200 232 L1200 420 L0 420 Z" fill="${C.deep}"/>
+  <path d="M0 312 C150 286 300 286 450 312 C600 338 750 338 900 312 C1050 286 1150 288 1200 296 L1200 420 L0 420 Z" fill="${C.kelp}"/>
+  <path d="M0 370 C150 350 300 350 450 370 C600 390 750 390 900 370 C1050 350 1150 352 1200 358 L1200 420 L0 420 Z" fill="${C.water}"/>
+  <path d="M0 250 C150 220 300 220 450 250 C600 280 750 280 900 250 C1050 220 1150 222 1200 232" fill="none" stroke="${C.foam}" stroke-opacity=".5" stroke-width="3"/>
 </svg>`
 
 /** The 1-5 score scale the app uses, as the "rate it" hint. */
 const chips = (size) => `
 <div style="display:flex; gap:${size * 0.18}px">
   ${C.s.map((bg, i) => `<div class="display" style="width:${size}px; height:${size}px; border-radius:${size * 0.22}px; background:${bg};
-     color:${i >= 3 ? C.abyss : C.foam}; display:grid; place-items:center; font-size:${size * 0.62}px; line-height:1">${i + 1}</div>`).join('')}
+     color:${i === 4 ? '#ffffff' : '#102a26'}; display:grid; place-items:center; font-size:${size * 0.62}px; line-height:1">${i + 1}</div>`).join('')}
 </div>`
 
 async function qrSvg(dark, light) {
@@ -116,7 +114,7 @@ function ogHtml() {
     .chips { position:absolute; right:72px; top:72px; }
   `, `
     <div class="text">
-      <div class="display brand">Vilanova Surf</div>
+      <div class="display brand">MeridianSwell</div>
       <h1 class="display">${HEADLINE}</h1>
       <p>${SUB}</p>
     </div>
@@ -143,7 +141,7 @@ function socialHtml(width, height, qr) {
     .sea { position:absolute; left:0; right:0; bottom:0; height:${story ? 520 : 300}px; }
     .sea svg { width:100%; height:100%; display:block; }
   `, `
-    <div class="display brand">Vilanova Surf</div>
+    <div class="display brand">MeridianSwell</div>
     <h1 class="display">${HEADLINE}</h1>
     <p>${SUB}</p>
     <div class="chips">${chips(story ? 92 : 72)}</div>
@@ -156,14 +154,14 @@ function posterHtml(qr) {
   return doc(`
     @page { size: 148mm 210mm; margin: 0; }
     html, body { width:148mm; height:210mm; }
-    body { background:#fff; color:${C.abyss}; padding:9mm; display:flex; flex-direction:column; overflow:hidden; }
+    body { background:#fff; color:${C.ink}; padding:9mm; display:flex; flex-direction:column; overflow:hidden; }
     .panel { border-radius:5mm; overflow:hidden; background:${C.abyss}; color:${C.foam}; position:relative; height:90mm; flex:none; }
     .panel .sea { position:absolute; left:0; right:0; bottom:0; height:30mm; }
     .panel .sea svg { width:100%; height:100%; display:block; }
     .panel .text { position:absolute; left:7mm; right:7mm; top:7mm; }
     .brand { font-size:4.2mm; letter-spacing:.14em; color:${C.glass}; }
     h1 { font-size:17.5mm; margin-top:3mm; }
-    .sub { margin-top:9mm; font-size:6.2mm; font-weight:700; line-height:1.15; color:${C.abyss}; }
+    .sub { margin-top:9mm; font-size:6.2mm; font-weight:700; line-height:1.15; color:${C.ink}; }
     .row { margin-top:9mm; display:flex; gap:7mm; align-items:center; }
     .qr { width:60mm; height:60mm; flex:none; }
     .qr svg { width:100%; height:100%; display:block; }
@@ -176,7 +174,7 @@ function posterHtml(qr) {
   `, `
     <div class="panel">
       <div class="text">
-        <div class="display brand">Vilanova Surf · Platja de Vilanova</div>
+        <div class="display brand">MeridianSwell · Platja de Vilanova</div>
         <h1 class="display">${HEADLINE}</h1>
       </div>
       <div class="sea">${wave()}</div>
@@ -194,9 +192,9 @@ function posterHtml(qr) {
     <footer><span>Every rating teaches the forecast what "good" means here.</span><span>Weather data by Open-Meteo.com</span></footer>`)
 }
 
-const qrDark = await qrSvg(C.abyss, '#ffffff')
+const qrDark = await qrSvg(C.ink, '#ffffff')
 writeFileSync(join(out, 'qr-rate.svg'), qrDark)
-await QRCode.toFile(join(out, 'qr-rate.png'), RATE_URL, { errorCorrectionLevel: 'M', margin: 4, width: 1200, color: { dark: C.abyss, light: '#ffffff' } })
+await QRCode.toFile(join(out, 'qr-rate.png'), RATE_URL, { errorCorrectionLevel: 'M', margin: 4, width: 1200, color: { dark: C.ink, light: '#ffffff' } })
 
 shot(ogHtml(), join(web, 'public', 'og.png'), 1200, 630)
 shot(socialHtml(1080, 1080, qrDark), join(out, 'share-square.png'), 1080, 1080)

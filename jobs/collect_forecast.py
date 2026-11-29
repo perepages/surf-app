@@ -391,10 +391,13 @@ def fetch_marine(spot: dict[str, Any]) -> tuple[dict[str, dict], dict[str, str]]
     return primary, models
 
 
-def fetch_wind(spot: dict[str, Any]) -> tuple[dict[str, dict], dict[str, Any]]:
-    """Wind + weather + day/night + daily sun times in one request (same API and model)."""
-    return fetch_om(WEATHER_URL, spot, list(WIND_VARS) + list(WEATHER_VARS) + list(DAY_VARS) + list(FILE_ONLY_WEATHER_VARS),
-                    DEFAULT_MODEL, FILE_PAST_DAYS, daily="sunrise,sunset")
+def fetch_wind(spot: dict[str, Any], extras: bool = True) -> tuple[dict[str, dict], dict[str, Any]]:
+    """Wind + weather + day/night + daily sun times in one request (same API and model).
+    `extras` adds the file-only variables (UV); fetch_spot retries without them if refused."""
+    variables = list(WIND_VARS) + list(WEATHER_VARS) + list(DAY_VARS)
+    if extras:
+        variables += list(FILE_ONLY_WEATHER_VARS)
+    return fetch_om(WEATHER_URL, spot, variables, DEFAULT_MODEL, FILE_PAST_DAYS, daily="sunrise,sunset")
 
 
 def fetch_gfs_partitions(spot: dict[str, Any]) -> dict[str, dict]:
@@ -426,10 +429,16 @@ def fetch_spot(spot: dict[str, Any]) -> dict[str, Any]:
     try:
         wind, weather_body = fetch_wind(spot)
     except Exception as exc:
-        # Waves are the core; an hour with waves but no wind beats losing the hour.
-        log.warn(JOB, f"[{spot['id']}] wind request failed ({type(exc).__name__}: {exc}); "
-                      "storing waves with empty wind")
-        wind, weather_body = {}, {}
+        # The extras (UV) are nice to have: never lose wind and weather because of them.
+        log.warn(JOB, f"[{spot['id']}] wind request with UV failed ({type(exc).__name__}: {exc}); "
+                      "retrying without UV")
+        try:
+            wind, weather_body = fetch_wind(spot, extras=False)
+        except Exception as exc2:
+            # Waves are the core; an hour with waves but no wind beats losing the hour.
+            log.warn(JOB, f"[{spot['id']}] wind request failed ({type(exc2).__name__}: {exc2}); "
+                          "storing waves with empty wind")
+            wind, weather_body = {}, {}
     try:
         gfs = fetch_gfs_partitions(spot)
     except Exception as exc:

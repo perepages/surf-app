@@ -1377,6 +1377,27 @@ Money
   Chrome; `web/public/favicon.svg` (rounded tile, thicker strokes; checked legible at 16 px).
   Installed apps pick up the new icon when the phone refreshes the app's manifest (Android does
   it on its own after a while; iPhone needs the app re-added to the Home Screen).
+- [ ] Review of steps 40-55 (2026-11-29, partly done; usage limit reached mid-review):
+  no keys, passwords or `.env` in any commit on any branch or in `web/dist` (checked by value
+  and pattern; only `.env.example` with placeholders is tracked). Fixed (committed, **not
+  released**):
+  - **UV could cost the whole run's wind + weather**: `uv_index` rides on the wind request; if
+    Open-Meteo refused it, every spot got empty wind. `fetch_spot` now retries once without UV
+    (warning), and only stores empty wind if that fails too. Tested with a forced refusal; job
+    tests 25/25 pass.
+  - **Share kit pointed at the dead `surfwithai` address**: `scripts/share-kit.mjs` rebranded
+    (MeridianSwell, blue palette) and re-run: `og.png`, poster, share images and QR now go to
+    `https://meridianswell.vercel.app/rate` (checked visually; scan the QR with a phone before
+    printing).
+  Still to check (not done): the first unattended run on the 8-day code (at 14:46 UTC live
+  files were still from the 12:07 run; expect ~528 h per spot file, `uvIndex` filled, home
+  file 168 h ahead after the 15:07 run); home page recomputes ~1200 scores per minute (measure);
+  localStorage size with 8-day forecasts (6 spots + home list, maybe ~2.6 MB); top bar at
+  320 px; Safari < 16.4 lacks `color-mix`; Open-Meteo weighted calls ~15% higher (22 days).
+  Known, not fixed: GitHub secret `VAPID_SUBJECT` still says isitworthsurf (works);
+  `surfwithai.vercel.app` answers 404; chart, privacy page, physics reasons/warnings and push
+  errors are English only; phone hero details exist twice in the page (one hidden); the
+  phone spots menu doesn't move focus into the list; `designs/` not committed (local only).
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on
