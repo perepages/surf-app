@@ -66,7 +66,10 @@ def readings(station: str, codes: tuple[str, ...], start: datetime, end: datetim
     out = []
     for r in http(f"{XEMA_URL}?{urllib.parse.urlencode(q)}") or []:
         try:
-            out.append((r["codi_variable"], ts(r["data_lectura"]), float(r["valor_lectura"])))
+            value = float(r["valor_lectura"])
+            if not math.isfinite(value) or abs(value) > 10_000:  # untrusted API value
+                continue
+            out.append((r["codi_variable"], ts(r["data_lectura"]), value))
         except (KeyError, TypeError, ValueError):
             continue  # a malformed reading is skipped, not fatal
     return out

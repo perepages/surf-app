@@ -1377,6 +1377,50 @@ Money
   Chrome; `web/public/favicon.svg` (rounded tile, thicker strokes; checked legible at 16 px).
   Installed apps pick up the new icon when the phone refreshes the app's manifest (Android does
   it on its own after a while; iPhone needs the app re-added to the Home Screen).
+- [x] Dependabot (2026-11-29, not committed yet): `.github/dependabot.yml`, weekly (Monday 06:00
+  Madrid) version updates for npm (`/web`), pip (`/jobs`, all three requirements files) and
+  github-actions (`/`). Minor + patch grouped into one PR per ecosystem; majors stay separate PRs.
+  Only active once on `main`. Bumping the pinned scikit-learn/numpy/scipy/joblib changes what
+  the nightly train saves with (older model files may stop loading).
+- [x] Security audit against `docs/SECURITY.md` (2026-11-29, nothing fixed yet, findings given
+  to me in the chat, not stored in the repo): no secret in any git object or in the live bundle
+  (only the publishable + VAPID public keys); every anon attempt to read raw ratings,
+  update/delete rows, call service-only functions, upload/delete/overwrite storage or create
+  buckets was refused. Main gaps: Pillow 11.3.0 vulnerable, service key in Vercel, shared
+  admin password, no CSP/Permissions-Policy, no Turnstile, individual comments public, secrets
+  at workflow level, `main` unprotected, no CI security checks. Real gitleaks / pip-audit
+  binaries not run (equivalent scan + OSV database instead).
+- [ ] Security fixes (2026-11-29, app 0.9.0, **not committed, not released**; manual steps in
+  `docs/SECURITY-SETUP.md`, in order: migration 25 → Auth account + Turnstile + Vercel env →
+  release → migration 26 → remove old Vercel secrets → GitHub settings):
+  - Cam images: Pillow 13.0.0; only real JPEG/PNG/WebP (`images.sniff` + `formats=`), max
+    40 MP, only re-encoded WebP stored (no Pillow = step red, nothing stored); image URL must be
+    https on `*.windy.com`, also after redirects; no file:// handler. Tests
+    `test_image_safety` (13).
+  - Open-Meteo / PORTUS / Meteocat numbers: range-checked (`plausible`, `in_range`), bad =
+    null; also in the app's forecast files. Tests `test_api_ranges`.
+  - `/api/forecast`: public key only (storage read rule, migration 25), file checked before
+    the extras (random spot ids = 1 storage read, not 6).
+  - Ratings: `/api/rate` (Vercel) checks an invisible Cloudflare Turnstile token, signs
+    (time|IP|rating) with `RATING_SIGNING_KEY`, calls `submit_rating()` with the public key;
+    the database checks signature (2 min, single use), fields, enums, HTML/control chars,
+    280-char comment, device 3/24 h, network 6/h + 15/24 h. Migration 26 (after release)
+    removes direct inserts and the old trigger. App: `lib/turnstile.ts` (no package).
+  - Public reports: median, only from 3 reports, no comments (`spot_reports_today`,
+    `spot_daily_ratings`); comments now private (form text + privacy page).
+  - Admin: Supabase Auth email link (`lib/adminAuth.ts`), `admins` table, `is_admin()`,
+    `admin_summary` / `admin_set_hidden` (logged in `admin_log`) / `admin_usage`;
+    `api/admin.ts` + `ADMIN_PASSWORD` gone. No secret key in Vercel any more.
+  - Headers (`vercel.json`): CSP (hashes for the 2 inline scripts; build fails if stale:
+    `npm run csp:update`), HSTS, Permissions-Policy (geolocation self only), COOP, nosniff,
+    frame DENY, Referrer-Policy. `npm run csp:smoke` (headless Chrome) = 0 violations on home,
+    map, spot, rating form + Turnstile, admin, privacy. `serve-dist` now sends the same headers.
+  - Workflows: secrets only on our own steps (never on pip install), actions pinned to commit
+    SHAs, `persist-credentials: false`. New `ci.yml` on every PR: Python tests, lint + build +
+    parity + CSP smoke, `npm audit --audit-level=high`, pip-audit (+ gate: only high/critical
+    block, `.github/scripts/pip_audit_gate.py`), gitleaks 8.30.1 (checksum-verified, whole history).
+  - Not done: live tests of migrations 25/26 (need applying), branch protection + GitHub
+    security settings (manual), Supabase sign-ups still on until step 2.4 of the guide.
 - [ ] Review of steps 40-55 (2026-11-29, partly done; usage limit reached mid-review):
   no keys, passwords or `.env` in any commit on any branch or in `web/dist` (checked by value
   and pattern; only `.env.example` with placeholders is tracked). Fixed (committed, **not

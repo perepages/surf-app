@@ -1,11 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { adminRpc, sendLink, SignedOut, signOut, takeSessionFromUrl } from '../lib/adminAuth'
+import { shapeUsage, type UsageRow } from '../lib/adminUsage'
 import { CROWDS, SURFACES, WAVE_SIZES } from '../lib/ratings'
 import { SCORE_CLASS } from './ScoreChip'
 import { UsagePanel, type Usage } from './AdminUsage'
 
 // /admin: free-plan usage, visit counts and the latest ratings, with a button to hide spam.
-// The password is checked by the server (api/admin.ts); this page only holds it in memory
-// while open, so a reload asks again. Nothing here works without the right password.
+// Sign-in: Supabase Auth email link (lib/adminAuth.ts), only for accounts in the database's
+// `admins` table. Every action is a database function that checks is_admin() itself and logs
+// hide/show with the admin's id (admin_log, migration 25). No password, no secret key in Vercel.
 
 const TZ = 'Europe/Madrid' // shown times; the counts themselves are per UTC day
 
@@ -41,20 +44,6 @@ interface Summary {
 
 const SCORE_BG = SCORE_CLASS as Record<number, string>
 
-async function callAdmin<T>(password: string, body: object): Promise<T> {
-  const res = await fetch('/api/admin', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    // In the body, not a header (see api/admin.ts). trim: copying often adds a space or line break.
-    body: JSON.stringify({ ...body, password: password.trim() }),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(20_000),
-  })
-  const data = (await res.json().catch(() => ({}))) as { error?: string }
-  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`)
-  return data as T
-}
-
 const when = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(
     new Date(iso),
@@ -63,91 +52,130 @@ const dayLabel = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${day}T00:00:00Z`))
 const label = (items: readonly { id: string; label: string }[], id: string | null) => (id ? (items.find((i) => i.id === id)?.label ?? id) : null)
 
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
 export default function AdminPage() {
-  const [password, setPassword] = useState('')
-  const [unlocked, setUnlocked] = useState(false)
+  const [email, setEmail] = useState('')
+  const [who, setWho] = useState<string | null>(null)
+  const [signedIn, setSignedIn] = useState(false)
+  const [linkSent, setLinkSent] = useState(false)
   const [data, setData] = useState<Summary | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [usage, setUsage] = useState<Usage | null>(null)
   const [usageError, setUsageError] = useState<string | null>(null)
 
-  const load = async (pw = password) => {
+  const fail = (err: unknown) => {
+    if (err instanceof SignedOut) setSignedIn(false)
+    setError(message(err))
+  }
+
+  const load = async () => {
     setBusy(true)
     setError(null)
     try {
-      setData(await callAdmin<Summary>(pw, { action: 'summary' }))
-      setUnlocked(true)
-      // Separate call: a missing migration or slow query must not block the rest of the page.
-      callAdmin<Usage>(pw, { action: 'usage' })
+      setData(await adminRpc<Summary>('admin_summary'))
+      // Separate call: a slow query must not block the rest of the page.
+      adminRpc<UsageRow>('admin_usage')
         .then((u) => {
-          setUsage(u)
+          setUsage(shapeUsage(u))
           setUsageError(null)
         })
-        .catch((err: unknown) => setUsageError(err instanceof Error ? err.message : String(err)))
+        .catch((err: unknown) => setUsageError(message(err)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      fail(err)
     } finally {
       setBusy(false)
     }
   }
 
-  const onLogin = (e: FormEvent) => {
+  // Coming back from the email link (or a reload in the same tab).
+  useEffect(() => {
+    const { session, error: linkError } = takeSessionFromUrl()
+    if (linkError) setError(linkError)
+    if (session) {
+      setSignedIn(true)
+      setWho(session.email)
+      void load()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const onSend = async (e: FormEvent) => {
     e.preventDefault()
-    if (password) void load()
+    if (!email.trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      await sendLink(email)
+      setLinkSent(true)
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const lock = () => {
-    setPassword('')
-    setUnlocked(false)
+    void signOut()
+    setSignedIn(false)
+    setWho(null)
     setData(null)
     setError(null)
     setUsage(null)
     setUsageError(null)
+    setLinkSent(false)
   }
 
   const setHidden = async (id: number, hidden: boolean) => {
     setError(null)
     try {
-      await callAdmin(password, { action: 'hide', id, hidden })
+      await adminRpc('admin_set_hidden', { p_id: id, p_hidden: hidden })
       // Update this row right away, then refresh the counts.
       setData((d) => d && { ...d, latest: d.latest.map((r) => (r.id === id ? { ...r, hidden } : r)) })
       void load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      fail(err)
     }
   }
 
-  if (!unlocked) {
+  if (!signedIn) {
     return (
       <main className="mx-auto max-w-md px-4 pt-16 pb-10">
         <h1 className="font-display text-5xl font-black">Admin</h1>
-        <form onSubmit={onLogin} className="mt-6 flex flex-col gap-3">
-          <label htmlFor="admin-password" className="text-mist">
-            Password
-          </label>
-          <input
-            id="admin-password"
-            type="password"
-            autoComplete="current-password"
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="rounded-lg border border-kelp bg-deep px-3 py-2.5 text-foam outline-none focus:border-glass"
-          />
-          <button
-            type="submit"
-            disabled={busy || !password}
-            className="rounded-lg bg-foam px-4 py-2.5 font-semibold text-abyss hover:bg-glass disabled:opacity-50"
-          >
-            {busy ? 'Checking…' : 'Open'}
-          </button>
-          {error && (
-            <p role="alert" className="text-coral">
-              {error}
-            </p>
-          )}
-        </form>
+        {linkSent ? (
+          <p role="status" className="mt-6 text-mist">
+            If this address belongs to the admin account, a sign-in link is on its way. Open it on this device; it
+            brings you back here.
+          </p>
+        ) : (
+          <form onSubmit={onSend} className="mt-6 flex flex-col gap-3">
+            <label htmlFor="admin-email" className="text-mist">
+              Email
+            </label>
+            <input
+              id="admin-email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="rounded-lg border border-kelp bg-deep px-3 py-2.5 text-foam outline-none focus:border-glass"
+            />
+            <button
+              type="submit"
+              disabled={busy || !email.trim()}
+              className="rounded-lg bg-foam px-4 py-2.5 font-semibold text-abyss hover:bg-glass disabled:opacity-50"
+            >
+              {busy ? 'Sending…' : 'Email me a sign-in link'}
+            </button>
+          </form>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 text-coral">
+            {error}
+          </p>
+        )}
         <a href="/" className="mt-8 inline-block text-sm text-mist underline underline-offset-2 hover:text-foam">
           Back to the forecast
         </a>
@@ -166,8 +194,9 @@ export default function AdminPage() {
         <button type="button" onClick={() => void load()} disabled={busy} className="rounded-lg border border-kelp px-3 py-1.5 hover:border-mist disabled:opacity-50">
           {busy ? 'Loading…' : 'Refresh'}
         </button>
+        {who && <span className="text-sm text-mist">{who}</span>}
         <button type="button" onClick={lock} className="rounded-lg border border-kelp px-3 py-1.5 hover:border-mist">
-          Lock
+          Sign out
         </button>
       </div>
       {error && (

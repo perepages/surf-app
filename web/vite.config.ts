@@ -98,8 +98,8 @@ function shareTags(): Plugin {
 }
 
 /**
- * `npm run dev` only: runs the Vercel functions api/admin.ts and api/forecast.ts inside Vite, so
- * /admin and the forecast work locally. Server-side values (ADMIN_PASSWORD, SUPABASE_*) come from the root .env and stay
+ * `npm run dev` only: runs the Vercel functions api/forecast.ts and api/rate.ts inside Vite, so
+ * the forecast and ratings work locally. Server-side values (RATING_SIGNING_KEY, TURNSTILE_*) come from the root .env and stay
  * on this machine; only VITE_* values ever reach the browser.
  */
 function devApi(): Plugin {
@@ -118,7 +118,7 @@ function devApi(): Plugin {
         const realFetch = globalThis.fetch
         globalThis.fetch = async (input, init) => {
           const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-          const m = url.match(/\/storage\/v1\/object\/forecast-files\/(.+)$/)
+          const m = url.match(/\/storage\/v1\/object\/(?:authenticated\/)?forecast-files\/(.+)$/)
           if (!m) return realFetch(input, init)
           try {
             const body = readFileSync(join(dir, decodeURIComponent(m[1])), 'utf8')
@@ -130,9 +130,9 @@ function devApi(): Plugin {
         server.config.logger.info(`  forecast files from ${dir} (LOCAL_FORECAST_FILES)`)
       }
       const routes: Record<string, (r: Request, e: Record<string, string | undefined>) => Promise<Response>> = {
-        '/api/admin': async (r, e) => ((await server.ssrLoadModule('/api/admin.ts')) as typeof import('./api/admin.ts')).handleAdmin(r, e),
         '/api/forecast': async (r, e) =>
           ((await server.ssrLoadModule('/api/forecast.ts')) as typeof import('./api/forecast.ts')).handleForecast(r, e),
+        '/api/rate': async (r, e) => ((await server.ssrLoadModule('/api/rate.ts')) as typeof import('./api/rate.ts')).handleRate(r, e),
       }
       for (const [route, handle] of Object.entries(routes)) {
         server.middlewares.use(route, async (req, res) => {
@@ -161,9 +161,30 @@ function devApi(): Plugin {
   }
 }
 
+/**
+ * Build only, last: the Content-Security-Policy in vercel.json must allow exactly the inline
+ * scripts of the built index.html (by hash). Otherwise the build fails: `npm run csp:update`.
+ */
+function cspCheck(): Plugin {
+  return {
+    name: 'surf-csp-check',
+    apply: 'build',
+    async closeBundle() {
+      const { checkCsp } = (await import('./scripts/csp.mjs' as string)) as { checkCsp: () => string[] }
+      checkCsp()
+    },
+  }
+}
+
+// A production deploy without the Turnstile site key would ship a rating form that can never
+// pass the server's check (the fallback is Cloudflare's test key): stop the build instead.
+if (process.env.VERCEL_ENV === 'production' && !process.env.VITE_TURNSTILE_SITE_KEY?.trim()) {
+  throw new Error('VITE_TURNSTILE_SITE_KEY is not set for Production in Vercel (see docs/SECURITY-SETUP.md)')
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), shareTags(), prefetchForecast(), serviceWorker(), devApi()],
+  plugins: [react(), tailwindcss(), shareTags(), prefetchForecast(), serviceWorker(), devApi(), cspCheck()],
   // Read .env from the repo root so there is one .env for web/ and jobs/.
   envDir: '..',
   // Sent with each rating so training can tell app versions apart.

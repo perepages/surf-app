@@ -51,6 +51,7 @@ import argparse
 import atexit
 from http.client import HTTPException
 import json
+import math
 import os
 import sys
 import time
@@ -344,10 +345,22 @@ def fetch_om(url: str, spot: dict[str, Any], variables: list[str], model: str,
     body = http(f"{url}?{urllib.parse.urlencode(params)}")
     hourly = body["hourly"]
     times = hourly["time"]
+    if not isinstance(times, list) or not all(isinstance(t, int) and not isinstance(t, bool) for t in times):
+        raise ValueError("Open-Meteo answer has no valid unix time list")
+    columns = {}
+    for v in variables:
+        col = hourly.get(v)
+        if col is not None and (not isinstance(col, list) or len(col) != len(times)):
+            raise ValueError(f"Open-Meteo answer: {v} is not a list of {len(times)} values")
+        columns[v] = col or [None] * len(times)
     hours = {
-        utc_key(t): {v: (hourly.get(v) or [None] * len(times))[i] for v in variables}
+        utc_key(t): {v: plausible(v, columns[v][i]) for v in variables}
         for i, t in enumerate(times)
     }
+    # Replace the raw arrays too, so the app's forecast files only ever carry checked values.
+    for v in variables:
+        if hourly.get(v) is not None:
+            hourly[v] = [hours[utc_key(t)][v] for t in times]
     return hours, body
 
 
@@ -408,6 +421,32 @@ def fetch_gfs_partitions(spot: dict[str, Any]) -> dict[str, dict]:
 
 def iso(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# Physically possible ranges for what Open-Meteo sends (docs/SECURITY.md section 3: API answers
+# are untrusted). Anything outside, non-numeric, NaN or infinite becomes null, so one bad value
+# can't fail the upsert or reach the app or the model. Matched on the variable name's ending.
+PLAUSIBLE = (
+    ("_direction", 0, 360), ("direction_10m", 0, 360),
+    ("_period", 0, 40),
+    ("height_msl", -10, 10),          # sea level (before "height": more specific first)
+    ("_height", 0, 30), ("wave_height", 0, 30),
+    ("sea_surface_temperature", -5, 40), ("temperature_2m", -60, 60),
+    ("wind_speed_10m", 0, 400), ("wind_gusts_10m", 0, 500),
+    ("precipitation_probability", 0, 100), ("precipitation", 0, 500),
+    ("weather_code", 0, 99), ("cape", 0, 10000), ("uv_index", 0, 20), ("is_day", 0, 1),
+)
+
+
+def plausible(variable: str, value: Any) -> float | int | None:
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value):
+        return None
+    for suffix, lo, hi in PLAUSIBLE:
+        if variable.endswith(suffix):
+            return value if lo <= value <= hi else None
+    return value  # unknown variable: type-checked only
 
 
 def column_value(column: str, value: Any) -> Any:

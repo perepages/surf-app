@@ -10,8 +10,10 @@
 // Supabase download per spot per region every few minutes. Any other URL shape (extra
 // parameters, upper case...) is refused, so nobody can bypass the cache with ?x=random.
 //
-// Needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (server-side only, same as api/admin.ts) for the
-// file, and VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (the public key) for the extras.
+// Needs only VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (the public key): the files are readable
+// by the public through a storage rule (migration 25), so no secret key lives in Vercel
+// (docs/SECURITY.md section 2). Unknown spot ids are answered from the file check alone: the
+// database reads (extras) start only once the file exists, so random ids can't multiply load.
 // In `npm run dev` the same handler runs inside Vite (vite.config.ts devApi).
 
 type Env = Record<string, string | undefined>
@@ -66,7 +68,7 @@ function publicDb(env: Env) {
     if (!res.ok) throw new Error(`${path.split('?')[0]}: HTTP ${res.status}`)
     return res.status === 204 ? null : res.json()
   }
-  return { ok: raw !== '' && key !== '', call }
+  return { ok: raw !== '' && key !== '', call, base, headers }
 }
 
 const isoAt = (unixS: number) => encodeURIComponent(new Date(unixS * 1000).toISOString())
@@ -160,19 +162,15 @@ export async function handleForecast(request: Request, env: Env): Promise<Respon
     return error(400, 'Use /api/forecast?spot=<id> or ?spot=all')
   }
 
-  const raw = (env.SUPABASE_URL ?? '').trim().replace(/\/+$/, '')
-  const base = /^https?:\/\//.test(raw) ? raw : `https://${raw}`
-  const key = (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim()
-  if (!raw || !key) return error(503, 'Forecast API not configured')
-  const headers: Record<string, string> = { apikey: key }
-  if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}` // legacy JWT keys
-
+  const db = publicDb(env)
+  if (!db.ok) return error(503, 'Forecast API not configured')
   const path = spot === 'all' ? 'index.json' : `spots/${spot}.json`
-  // Started at the same time as the file, so they don't add to the wait.
-  const extrasP = (spot === 'all' ? homeExtras(env) : spotExtras(env, spot)).catch(() => null)
   let res: Response
   try {
-    res = await fetch(`${base}/storage/v1/object/${BUCKET}/${path}`, { headers, signal: AbortSignal.timeout(10_000) })
+    res = await fetch(`${db.base}/storage/v1/object/authenticated/${BUCKET}/${path}`, {
+      headers: db.headers,
+      signal: AbortSignal.timeout(10_000),
+    })
   } catch (err) {
     console.error('forecast API', err)
     return error(502, 'Storage did not answer')
@@ -180,6 +178,8 @@ export async function handleForecast(request: Request, env: Env): Promise<Respon
   // Storage says 400 {"error":"not_found"} for a missing object.
   if (res.status === 404 || res.status === 400) return error(404, `No forecast for ${spot}`)
   if (!res.ok) return error(502, `Storage HTTP ${res.status}`)
+  // Only now (the spot exists): the page's other data.
+  const extrasP = (spot === 'all' ? homeExtras(env) : spotExtras(env, spot)).catch(() => null)
 
   let body: string
   try {

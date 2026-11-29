@@ -4,7 +4,8 @@
 import { hh, localDate } from './format'
 import type { Forecast, HourConditions } from './forecast'
 import type { Spot } from './spot'
-import { insertRow } from './supabase'
+import { SUPABASE_TIMEOUT_MS, withTimeout } from './http'
+import { getRatingToken } from './turnstile'
 import type { Score } from '../scoring/types'
 
 // ---------- when ----------
@@ -184,8 +185,14 @@ function explain(raw: string): RatingError {
       'The connection is too slow right now. Your rating may not have been saved; send it again when you have a better signal.',
     )
   }
-  if (raw.includes('row-level security')) {
+  if (raw.includes('row-level security') || raw.includes('today or yesterday')) {
     return new RatingError('too_old', 'Only sessions from today or yesterday can be rated.')
+  }
+  if (raw.includes('bot check') || raw.includes('bot_check')) {
+    return new RatingError(
+      'other',
+      'The spam check didn’t go through. Check your connection and send again (it’s invisible and takes a second).',
+    )
   }
   return new RatingError('other', `Couldn’t save your rating (${raw}). Check your connection and send again.`)
 }
@@ -297,12 +304,17 @@ function forecastShown(spot: Spot, forecast: Forecast, hour: HourConditions, sco
   }
 }
 
-export async function saveRating(spot: Spot, forecast: Forecast, score: Score, r: RatingInput): Promise<void> {
+/**
+ * Sends the rating through our server (/api/rate): it checks the invisible Turnstile token, then
+ * the database function submit_rating() checks every field and the limits (migrations 25-26).
+ * `botBox` is where Cloudflare may show a small check if it needs one.
+ */
+export async function saveRating(spot: Spot, forecast: Forecast, score: Score, r: RatingInput, botBox: HTMLElement): Promise<void> {
   const comment = r.comment.trim().slice(0, COMMENT_MAX)
   if (!r.when.hour) throw new RatingError('other', 'There’s no forecast for that time.')
   const clash = contradiction(r.waveSize, r.overall)
   if (clash) throw new RatingError('contradiction', clash)
-  const row = {
+  const rating = {
     spot_id: spot.id,
     surfed_at: iso(r.when.surfedAt),
     overall: r.overall,
@@ -311,14 +323,25 @@ export async function saveRating(spot: Spot, forecast: Forecast, score: Score, r
     crowd: r.crowd,
     weather_problem: r.weather == null ? null : r.weather === 'yes',
     comment: comment || null,
-    source: 'community',
     device_id: deviceId(),
     forecast_shown: forecastShown(spot, forecast, r.when.hour, score),
     app_version: APP_VERSION,
     near_beach: r.nearBeach,
   }
   try {
-    await insertRow('ratings', row)
+    const token = await getRatingToken(botBox)
+    await withTimeout(undefined, SUPABASE_TIMEOUT_MS, 'Saving', async (signal) => {
+      const res = await fetch('/api/rate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating, token }),
+        signal,
+      })
+      if (!res.ok) {
+        const out = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(out.error ?? `HTTP ${res.status}`)
+      }
+    })
   } catch (err) {
     throw explain(err instanceof Error ? err.message : String(err))
   }

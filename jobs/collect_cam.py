@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -51,6 +52,34 @@ KEEP_DAYS = 7
 RATING_WINDOW = timedelta(hours=2)        # snapshot "linked" to a rating if this close
 CLEANUP_BATCH = 200
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+# Windy serves images from imgproxy.windy.com (checked 2026-11-29). Only https on windy.com is
+# fetched, also after a redirect, so a bad URL in an API answer can't make the job read a local
+# file (file://) or an internal address.
+IMAGE_HOST_SUFFIX = ".windy.com"
+
+
+def host_of(url: str) -> str:
+    return (urllib.parse.urlsplit(url).hostname or "?").lower()
+
+
+def image_host_ok(url: str) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    host = (parts.hostname or "").lower()
+    return parts.scheme == "https" and (host == "windy.com" or host.endswith(IMAGE_HOST_SUFFIX))
+
+
+class _WindyOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        if not image_host_ok(newurl):
+            raise urllib.error.URLError(f"redirect to a host that isn't Windy ({host_of(newurl)})")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# Only https + the redirect check above; no file://, ftp:// or data: handlers.
+IMAGE_OPENER = urllib.request.OpenerDirector()
+for _handler in (urllib.request.UnknownHandler(), urllib.request.HTTPSHandler(), _WindyOnlyRedirects(),
+                 urllib.request.HTTPErrorProcessor(), urllib.request.HTTPDefaultErrorHandler()):
+    IMAGE_OPENER.add_handler(_handler)
 
 
 def utc(value: str) -> datetime:
@@ -138,14 +167,17 @@ def fetch_cam_image(cam_id: str, windy_key: str) -> tuple[bytes, str, datetime |
     if not image_url:
         raise RuntimeError("Windy returned no image URL")
     # Download now: the URL expires in 10 minutes and is never kept.
+    if not image_host_ok(image_url):
+        raise RuntimeError(f"image URL not on an allowed Windy host ({host_of(image_url)})")
     req = urllib.request.Request(image_url, headers={"User-Agent": "surf-app-collector"})
-    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
+    with IMAGE_OPENER.open(req, timeout=HTTP_TIMEOUT_S) as resp:
         content_type = resp.headers.get_content_type()
         data = resp.read(MAX_IMAGE_BYTES + 1)
-    if not content_type.startswith("image/") or not data or len(data) > MAX_IMAGE_BYTES:
-        raise RuntimeError(f"not a usable image ({content_type}, {len(data)} bytes)")
+    kind = images.sniff(data)
+    if not content_type.startswith("image/") or kind is None or len(data) > MAX_IMAGE_BYTES:
+        raise RuntimeError(f"not a usable image ({content_type}, {kind or 'unknown bytes'}, {len(data)} bytes)")
     captured = utc(cam["lastUpdatedOn"]) if cam.get("lastUpdatedOn") else None
-    return data, content_type, captured
+    return data, "image/" + kind.lower(), captured
 
 
 # ---------- one spot ----------
@@ -172,18 +204,19 @@ def snapshot_spot(db: CamSupabase | None, spot: dict[str, Any], windy_key: str,
         log.warn(JOB, f"{label} skipped: image is {age.total_seconds() / 3600:.1f} h old (cam frozen?)")
         return
 
+    # Only a re-encoded copy is stored (docs/SECURITY.md section 3): no Pillow or a failed
+    # conversion = no snapshot this time, and the step goes red so it gets noticed.
     webp = images.to_webp(data)
-    if webp is not None:
-        original_kb = len(data) // 1024
-        data, content_type = webp, "image/webp"
-        note = f"webp from {original_kb} KB"
-    else:
-        note = ("original kept: Pillow not installed" if not images.pillow_available()
-                else "original kept: WebP conversion failed")
-        if images.pillow_available() or db is not None:
-            log.warn(JOB, f"{label} {note}")
-    ext = {"image/png": "png", "image/webp": "webp"}.get(content_type, "jpg")
-    path = f"{spot['id']}/{taken_at:%Y-%m-%dT%H%M%SZ}.{ext}"
+    if webp is None:
+        why_not = ("Pillow not installed" if not images.pillow_available()
+                   else f"could not re-encode the {content_type} image")
+        if db is None:
+            log.warn(JOB, f"{label} would skip: {why_not}")
+            return
+        raise RuntimeError(f"snapshot skipped: {why_not}")
+    note = f"webp from {len(data) // 1024} KB"
+    data, content_type = webp, "image/webp"
+    path = f"{spot['id']}/{taken_at:%Y-%m-%dT%H%M%SZ}.webp"
     if db is None:
         log.ok(JOB, f"{label} would store {path} ({len(data) // 1024} KB, {note}, {why}, "
               f"image {age.total_seconds() / 60:.0f} min old)")

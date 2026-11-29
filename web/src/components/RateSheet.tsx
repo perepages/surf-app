@@ -72,6 +72,7 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
   const [limitUntil, setLimitUntil] = useState<number | 'unknown' | null>(() => nextAllowedAt(openedAt * 1000))
 
   const heading = useRef<HTMLHeadingElement>(null)
+  const botBox = useRef<HTMLDivElement>(null) // Cloudflare's check appears here only if needed
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     heading.current?.focus()
@@ -100,7 +101,7 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
     setStatus({ kind: 'sending' })
     try {
       const nearBeach = location === 'near' ? true : null // only "yes" is ever stored
-      await saveRating(spot, forecast, shownScore, { when, overall, waveSize, surface, crowd, weather, comment, nearBeach })
+      await saveRating(spot, forecast, shownScore, { when, overall, waveSize, surface, crowd, weather, comment, nearBeach }, botBox.current ?? document.body)
       setStatus({ kind: 'done', forecast: shownScore, said: overall })
       onSent?.()
     } catch (err) {
@@ -267,6 +268,7 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
                   </p>
                 )
               )}
+              <div ref={botBox} className="mb-2 flex justify-center empty:hidden" />
               <button
                 type="button"
                 onClick={send}

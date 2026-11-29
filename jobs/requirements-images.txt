@@ -1,4 +1,5 @@
 # Image library for the cam step (jobs/images.py: snapshots -> WebP <= 100 KB).
 # Installed ONLY in GitHub Actions (collect.yml, before the cam step), never on the laptop.
-# Without it the cam job still works and stores the original JPEG.
-Pillow==11.3.0
+# Without it the cam step stores nothing (only re-encoded images are kept) and goes red.
+# 13.0.0: 11.3.0 had 91 known advisories (security audit 2026-11-29). Needs Python >= 3.11.
+Pillow==13.0.0

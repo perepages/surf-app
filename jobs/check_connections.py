@@ -108,7 +108,8 @@ def check_open_meteo() -> None:
 
 def check_web_keys_are_safe() -> None:
     """The browser only sees VITE_* vars. None of them may hold a secret."""
-    secrets = {n: env(n) for n in ("SUPABASE_SERVICE_ROLE_KEY", "WINDY_API_KEY")}
+    secrets = {n: env(n) for n in ("SUPABASE_SERVICE_ROLE_KEY", "WINDY_API_KEY", "RATING_SIGNING_KEY",
+                                   "TURNSTILE_SECRET_KEY", "VAPID_PRIVATE_KEY")}
     vite_vars = {k: v for k, v in os.environ.items() if k.startswith("VITE_") and v.strip()}
     if not vite_vars:
         record("SKIP", "No secrets in VITE_* variables", "no VITE_* variables set")

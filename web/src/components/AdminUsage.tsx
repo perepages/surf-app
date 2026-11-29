@@ -1,5 +1,5 @@
-// /admin "Free plan" panel: how close each free limit is (api/admin.ts action "usage",
-// migration 24). Red from 80% of a limit. Numbers no API gives (Supabase egress, Vercel) are
+// /admin "Free plan" panel: how close each free limit is (lib/adminUsage.ts, admin_usage(),
+// migrations 24-25). Red from 80% of a limit. Numbers no API gives (Supabase egress, Vercel) are
 // listed with a link to the dashboard that shows them.
 
 export interface UsageMetric {

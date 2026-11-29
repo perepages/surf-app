@@ -1,7 +1,7 @@
 {
   "name": "surf-app-web",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,10 @@
     "share-kit": "node scripts/share-kit.mjs",
     "vapid-keys": "node scripts/vapid-keys.mjs",
     "physics-parity": "node scripts/physics-parity.mjs",
-    "dev:local-files": "vite --mode localfiles"
+    "dev:local-files": "vite --mode localfiles",
+    "csp:update": "node scripts/csp.mjs --update",
+    "csp:check": "node scripts/csp.mjs",
+    "csp:smoke": "node scripts/csp-smoke.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

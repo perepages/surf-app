@@ -42,7 +42,40 @@ async function rootEnv() {
   return out
 }
 const env = { ...(await rootEnv()), ...process.env }
+// LOCAL_FORECAST_FILES=explore_out/forecast-files (from the repo root): answer the forecast
+// function's storage reads from files built on this laptop
+// (`python -m jobs.collect_forecast --dry-run --save-files explore_out/forecast-files`).
+const localFiles = (env.LOCAL_FORECAST_FILES ?? '').trim()
+if (localFiles) {
+  const dir = fileURLToPath(new URL(`../../${localFiles.replaceAll('\\', '/')}/`, import.meta.url))
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const m = u.match(/\/storage\/v1\/object\/(?:authenticated\/)?forecast-files\/(.+)$/)
+    if (!m) return realFetch(input, init)
+    try {
+      return new Response(await readFile(join(dir, decodeURIComponent(m[1])), 'utf8'), { status: 200 })
+    } catch {
+      return new Response('{"error":"not_found"}', { status: 400 })
+    }
+  }
+  console.log(`forecast files from ${dir}`)
+}
 const { handleForecast } = await import('../api/forecast.ts')
+const { handleRate } = await import('../api/rate.ts')
+
+// The same security headers as Vercel (vercel.json "headers"), so CSP problems show up locally.
+// HSTS and upgrade-insecure-requests are left out: this server is plain http on localhost.
+const vercel = JSON.parse(await readFile(fileURLToPath(new URL('../vercel.json', import.meta.url)), 'utf8'))
+const headerRules = (vercel.headers ?? []).map((rule) => ({
+  re: new RegExp(`^${rule.source.replace(/\(\.\*\)/g, '.*').replace(/:[a-z]+/g, '[^/]+')}$`),
+  headers: Object.fromEntries(
+    rule.headers
+      .filter((h) => h.key !== 'Strict-Transport-Security' && h.key !== 'Cache-Control')
+      .map((h) => [h.key, h.value.replace(/;\s*upgrade-insecure-requests/, '')]),
+  ),
+}))
+const securityHeaders = (path) => Object.assign({}, ...headerRules.filter((r) => r.re.test(path)).map((r) => r.headers))
 
 async function load(path) {
   if (cache.has(path)) return cache.get(path)
@@ -60,6 +93,15 @@ async function load(path) {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://localhost')
+    if (url.pathname === '/api/rate') {
+      const chunks = []
+      for await (const c of req) chunks.push(c)
+      const headers = new Headers({ 'x-forwarded-for': req.socket.remoteAddress ?? '' })
+      const response = await handleRate(new Request(url, { method: req.method, headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), env)
+      res.writeHead(response.status, Object.fromEntries(response.headers))
+      res.end(Buffer.from(await response.arrayBuffer()))
+      return
+    }
     if (url.pathname === '/api/forecast') {
       const response = await handleForecast(new Request(url, { method: req.method }), env)
       const body = Buffer.from(await response.arrayBuffer())
@@ -104,7 +146,7 @@ createServer(async (req, res) => {
       headers['Content-Encoding'] = 'gzip'
       out = gz
     }
-    res.writeHead(200, { ...headers, 'Content-Length': out.length })
+    res.writeHead(200, { ...securityHeaders(url.pathname), ...headers, 'Content-Length': out.length })
     res.end(req.method === 'HEAD' ? undefined : out)
   } catch (err) {
     res.writeHead(err.code === 400 ? 400 : 500).end(String(err.message))

@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from typing import Any
@@ -83,9 +84,20 @@ def scaled(item: dict[str, Any]) -> float | None:
     if raw in (None, "") or item.get("averia"):
         return None
     try:
-        return float(raw) / (item.get("factor") or 1.0)
-    except (TypeError, ValueError):
+        value = float(raw) / float(item.get("factor") or 1.0)
+    except (TypeError, ValueError, ZeroDivisionError):
         return None
+    return value if math.isfinite(value) else None
+
+
+# Physically possible ranges (docs/SECURITY.md section 3): outside = null, never stored.
+PLAUSIBLE = {"Hm0": (0, 30), "Tp": (0, 40), "MeanDirPeak": (0, 360), "MeanDir": (0, 360),
+             "WindSpeed": (0, 100), "WindDir": (0, 360)}  # WindSpeed in m/s
+
+
+def in_range(name: str, value: float | None) -> float | None:
+    lo, hi = PLAUSIBLE.get(name, (float("-inf"), float("inf")))
+    return value if value is not None and lo <= value <= hi else None
 
 
 def direction(value: float | None) -> int | None:
@@ -93,7 +105,8 @@ def direction(value: float | None) -> int | None:
 
 
 def entry_to_row(spot_id: str, buoy_id: str, entry: dict[str, Any]) -> dict[str, Any]:
-    v = {item.get("paramEseoo"): scaled(item) for item in entry.get("datos", [])}
+    v = {item.get("paramEseoo"): in_range(item.get("paramEseoo"), scaled(item))
+         for item in entry.get("datos", [])}
     observed_at = datetime.strptime(entry["fecha"][:19], "%Y-%m-%d %H:%M:%S")
     wind = v.get("WindSpeed")
     peak_dir = v.get("MeanDirPeak")

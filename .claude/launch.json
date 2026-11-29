@@ -71,6 +71,18 @@
         "--strictPort"
       ],
       "port": 5176
+    },
+    {
+      "name": "web-prod-csp",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "web/scripts/serve-dist.mjs",
+        "4177"
+      ],
+      "env": {
+        "LOCAL_FORECAST_FILES": "explore_out/forecast-files"
+      },
+      "port": 4177
     }
   ]
 }

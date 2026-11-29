@@ -1,7 +1,7 @@
 """Nightly: are we near a free-plan limit? Exit 1 (red step -> GitHub emails the repo owner)
 when database, file storage or today's Open-Meteo calls pass ALERT_AT of the free limit.
 
-Reads public.usage_summary() (migration 24). Same limits as web/api/admin.ts FREE_LIMITS;
+Reads public.usage_summary() (migration 24). Same limits as web/src/lib/adminUsage.ts FREE_LIMITS;
 checked 2026-11-26 on supabase.com/pricing and open-meteo.com/en/pricing. Supabase egress and
 Vercel can't be read automatically (see /admin).
 

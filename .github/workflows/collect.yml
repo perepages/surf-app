@@ -39,14 +39,10 @@ concurrency:
   group: collect # never run two at once; a new run waits for the old one
   cancel-in-progress: false
 
+# Secrets are given ONLY to the steps that run our own code (docs/SECURITY.md section 7):
+# install steps (pip) never see a key, so a bad package's install script can't read one.
 env:
   PYTHONUNBUFFERED: "1" # log lines appear as they happen
-  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-  SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-  WINDY_API_KEY: ${{ secrets.WINDY_API_KEY }}
-  # Surf alerts (web push). Optional: without them the alerts step is skipped with a notice.
-  VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-  VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
   # Manual-run options (empty on scheduled runs). Passed through env, never pasted into
   # the shell script, so input text can't run as a command.
   DRY_RUN: ${{ inputs.dry_run }}
@@ -57,9 +53,14 @@ jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Only "is it set?" (true/false), never the value: decides whether the alerts steps run.
+      HAS_VAPID: ${{ secrets.VAPID_PRIVATE_KEY != '' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no git token left on disk for later steps
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
           cache: pip
@@ -73,6 +74,12 @@ jobs:
       - name: Check secrets are set
         # Says which secrets are missing (never prints values). Doesn't stop the run:
         # each collector reports what it can't do without its secrets.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WINDY_API_KEY: ${{ secrets.WINDY_API_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: |
           for name in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY WINDY_API_KEY; do
             if [ -z "${!name}" ]; then
@@ -98,20 +105,30 @@ jobs:
       # Supabase or the "Run workflow" button always do the work.
       - name: Skip if the data is fresh (GitHub schedule only)
         if: ${{ github.event_name == 'schedule' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m jobs.fresh_check >> "$GITHUB_ENV"
 
       - name: Forecast + tide (Open-Meteo)
         if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 10
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m jobs.collect --only forecast $FLAGS
 
       - name: Buoys (PORTUS)
         if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 10
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m jobs.collect --only buoy $FLAGS
 
       # Pillow (jobs/requirements-images.txt) turns snapshots into WebP <= 100 KB. Installed
-      # only here, never on the laptop; if this install fails the cam step stores the JPEG.
+      # only here, never on the laptop; if this install fails the cam step stores nothing
+      # (only re-encoded images are kept) and turns red.
       - name: Install image library
         if: ${{ !cancelled() && env.SKIP != 'true' }}
         continue-on-error: true
@@ -120,11 +137,18 @@ jobs:
       - name: Cam snapshot + cleanup (Windy)
         if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 10
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WINDY_API_KEY: ${{ secrets.WINDY_API_KEY }}
         run: python -m jobs.collect --only cam $FLAGS
 
       - name: Measured weather for ratings (Meteocat)
         if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 10
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m jobs.collect --only rating_weather $FLAGS
 
       # After all collectors: scores the app shows for the next 3 days from the NEWEST stored
@@ -137,17 +161,25 @@ jobs:
       - name: Predictions (simple + AI score)
         if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 10
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m jobs.predict $FLAGS
 
       # Surf alerts: after the predictions, so they use the newest scores. pywebpush is only
       # installed here (jobs/requirements-push.txt), never on the laptop.
       - name: Install push library
-        if: ${{ !cancelled() && env.SKIP != 'true' && env.VAPID_PRIVATE_KEY != '' }}
+        if: ${{ !cancelled() && env.SKIP != 'true' && env.HAS_VAPID == 'true' }}
         run: pip install -r jobs/requirements-push.txt
 
       - name: Surf alerts (web push)
-        if: ${{ !cancelled() && env.SKIP != 'true' && env.VAPID_PRIVATE_KEY != '' }}
+        if: ${{ !cancelled() && env.SKIP != 'true' && env.HAS_VAPID == 'true' }}
         timeout-minutes: 10
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: |
           if [ "$TEST_PUSH" = "true" ]; then
             python -m jobs.notify --test $FLAGS

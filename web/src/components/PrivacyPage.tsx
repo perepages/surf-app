@@ -57,8 +57,9 @@ export function PrivacyPage() {
 
       <Section title="Who sees it">
         <p>
-          Everyone sees summaries: how many people rated today, the average score, the most common
-          wave size and crowd, the latest comments, and the daily average for the last 14 days. Single
+          Everyone sees summaries only, and only once at least 3 people have rated: how many rated today,
+          the median score, the most common wave size and crowd, and the daily median for the last 14
+          days (days with fewer than 3 ratings aren’t shown). Comments are never shown to anyone. Single
           ratings can’t be read, changed or deleted through the app, not even by whoever sent them; only
           the nightly training job and the app’s admin (to hide spam) read them. Like any website, the services we use (Supabase for the
           database, and our hosting) may keep short technical logs of requests.
@@ -70,8 +71,10 @@ export function PrivacyPage() {
           None for the forecast: our server asks Open-Meteo once an hour for every beach, and the app
           downloads the result from this site. OpenStreetMap, only when you open the map: its
           servers send the map pictures for the area on screen and see your IP address. Google Fonts,
-          for the font used for numbers: it sees your IP address too. Everything else comes from this
-          app itself or our database (Supabase).
+          for the font used for numbers: it sees your IP address too. Cloudflare Turnstile, only when you
+          send a rating: an invisible check that you’re a person and not a spam robot (no cookie, no
+          puzzle in most cases); Cloudflare sees your IP address and some browser details for that check.
+          Everything else comes from this app itself or our database (Supabase).
         </p>
       </Section>
 

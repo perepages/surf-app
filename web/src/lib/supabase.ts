@@ -20,33 +20,6 @@ function headers(): Record<string, string> {
   return h
 }
 
-/**
- * POST one row with `return=minimal`: the public may insert ratings but not read them back,
- * so asking for the row in the response would fail.
- */
-export async function insertRow(table: string, row: Record<string, unknown>): Promise<void> {
-  if (!supabaseConfigured) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)')
-  await withTimeout(undefined, SUPABASE_TIMEOUT_MS, 'The database', async (signal) => {
-    const res = await fetch(`${baseUrl()}/rest/v1/${table}`, {
-      method: 'POST',
-      headers: { ...headers(), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify(row),
-      signal,
-    })
-    if (!res.ok) {
-      let detail = ''
-      try {
-        const body = (await res.json()) as { message?: string }
-        detail = body.message ?? ''
-      } catch {
-        /* no JSON body */
-      }
-      throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`)
-    }
-  })
-}
-
-/** GET /rest/v1/<table>?<query>. `query` is a PostgREST query string, already encoded. */
 export async function selectRows<T>(table: string, query: string, signal?: AbortSignal): Promise<T[]> {
   if (!supabaseConfigured) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)')
   return withTimeout(signal, SUPABASE_TIMEOUT_MS, `Supabase ${table}`, async (s) => {
