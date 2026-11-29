@@ -1,0 +1,54 @@
+# Dependabot: weekly version updates for the three ecosystems in this repo.
+# Minor + patch updates are grouped into ONE pull request per ecosystem; major updates
+# still come as their own PRs (they can break things and deserve a look on their own).
+# Security updates are separate and only arrive if "Dependabot security updates" is on
+# in the repository settings.
+version: 2
+updates:
+  # web/ (package.json + package-lock.json)
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "deps(web)"
+
+  # jobs/ (requirements.txt, requirements-push.txt, requirements-images.txt).
+  # Note: scikit-learn / numpy / scipy / joblib in requirements.txt are pinned so saved
+  # models load; merging a bump means the next nightly train makes models with the new
+  # versions, and older model files may no longer load.
+  - package-ecosystem: pip
+    directory: /jobs
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "deps(jobs)"
+
+  # .github/workflows/ (actions/checkout, actions/setup-python, ...)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "deps(actions)"
