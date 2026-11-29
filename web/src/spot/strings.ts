@@ -85,7 +85,12 @@ const en = {
   safety: 'Safety warnings',
 
   hourByHour: 'Hour by hour',
-  hourRows: { score: 'Score 1–5', waves: 'Waves, m', hour: 'Hour', sky: 'Sky' },
+  hourRows: { score: 'Score 1–5', waves: 'Waves, m', hour: 'Hour', sky: 'Sky', wind: 'Wind' },
+  openSea: 'Open sea',
+  whyAt: (v: number, h: string) => `Why ${v}/5 at ${h}?`,
+  tabInfo: 'Spot info',
+  seeHours: 'See every hour',
+  beach: { title: 'The beach', faces: 'Faces', window: 'Swell window', bestWind: 'Best wind', bestWindSub: 'offshore, from the land', range: (a: string, b: string) => `${a} to ${b}` },
   tapHour: 'Tap an hour to see it above and below.',
   bestWindow: (a: string, b: string) => `Best ${a}–${b}`,
   embat: 'Embat fills in',
@@ -231,6 +236,7 @@ const en = {
     mapLabel: 'Map of surf spots. Tap a spot to open it.',
     aiScore: (ai: number, n: number) => `Last 14 days: the AI was closer to surfers on ${ai} of ${n} rated hours`,
     aiNotYet: 'No AI here yet: the score is surf physics only. Your ratings will train it.',
+    openShort: 'Open',
   },
 
   // ---- "Rate your session" sheet
@@ -416,7 +422,12 @@ const ca: Strings = {
   safety: 'Avisos de seguretat',
 
   hourByHour: 'Hora a hora',
-  hourRows: { score: 'Nota 1–5', waves: 'Onades, m', hour: 'Hora', sky: 'Cel' },
+  hourRows: { score: 'Nota 1–5', waves: 'Onades, m', hour: 'Hora', sky: 'Cel', wind: 'Vent' },
+  openSea: 'Mar obert',
+  whyAt: (v, h) => `Per què ${v}/5 a les ${h}?`,
+  tabInfo: 'Info del spot',
+  seeHours: 'Veure totes les hores',
+  beach: { title: 'La platja', faces: 'Mira cap a', window: 'Finestra de mar de fons', bestWind: 'Millor vent', bestWindSub: 'terral, de terra', range: (a, b) => `de ${a} a ${b}` },
   tapHour: 'Toca una hora per veure-la a dalt i a sota.',
   bestWindow: (a, b) => `Millor ${a}–${b}`,
   embat: 'Entra l’embat',
@@ -559,6 +570,7 @@ const ca: Strings = {
     mapLabel: 'Mapa dels spots. Toca un spot per obrir-lo.',
     aiScore: (ai, n) => `Últims 14 dies: la IA s’ha acostat més als surfistes en ${ai} de ${n} hores valorades`,
     aiNotYet: 'Encara no hi ha IA aquí: la nota és només física del surf. Les teves valoracions l’entrenaran.',
+    openShort: 'Obre',
   },
 
   rate: {
@@ -739,7 +751,12 @@ const es: Strings = {
   safety: 'Avisos de seguridad',
 
   hourByHour: 'Hora a hora',
-  hourRows: { score: 'Nota 1–5', waves: 'Olas, m', hour: 'Hora', sky: 'Cielo' },
+  hourRows: { score: 'Nota 1–5', waves: 'Olas, m', hour: 'Hora', sky: 'Cielo', wind: 'Viento' },
+  openSea: 'Mar abierto',
+  whyAt: (v, h) => `¿Por qué ${v}/5 a las ${h}?`,
+  tabInfo: 'Info del spot',
+  seeHours: 'Ver todas las horas',
+  beach: { title: 'La playa', faces: 'Orientada al', window: 'Ventana de mar de fondo', bestWind: 'Mejor viento', bestWindSub: 'terral, desde tierra', range: (a, b) => `de ${a} a ${b}` },
   tapHour: 'Toca una hora para verla arriba y abajo.',
   bestWindow: (a, b) => `Mejor ${a}–${b}`,
   embat: 'Entra el embat',
@@ -882,6 +899,7 @@ const es: Strings = {
     mapLabel: 'Mapa de los spots. Toca un spot para abrirlo.',
     aiScore: (ai, n) => `Últimos 14 días: la IA se acercó más a los surfistas en ${ai} de ${n} horas valoradas`,
     aiNotYet: 'Aún no hay IA aquí: la nota es solo física del surf. Tus valoraciones la entrenarán.',
+    openShort: 'Abrir',
   },
 
   rate: {
