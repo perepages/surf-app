@@ -26,7 +26,7 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
   const aiMiss = averageMiss(rows, 'ai')
 
   return (
-    <section aria-labelledby="fvs-title" className="mx-4 rounded-3xl border border-line bg-[#0a3240] px-6 py-5 sm:mx-8">
+    <section aria-labelledby="fvs-title" className="mx-4 rounded-3xl border border-line bg-card px-6 py-5 sm:mx-8">
       <h2 id="fvs-title" className="font-display text-[26px] font-extrabold">
         {model?.active ? 'Who called it?' : 'Forecast vs surfers'}
       </h2>
@@ -62,17 +62,17 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
       <div className="mt-2 h-56 w-full" role="img" aria-label="Line chart of daily physics-rules score, AI score and surfer rating; the same numbers are in the table below.">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
-            <CartesianGrid vertical={false} stroke="#1f5e70" strokeOpacity={0.8} />
+            <CartesianGrid vertical={false} stroke="var(--line)" strokeOpacity={0.8} />
             <XAxis
               dataKey="label"
-              tick={{ fill: '#a9c8cf', fontSize: 11 }}
+              tick={{ fill: 'var(--muted)', fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: '#1f5e70' }}
+              axisLine={{ stroke: 'var(--line)' }}
               interval="preserveStartEnd"
               minTickGap={16}
             />
-            <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fill: '#a9c8cf', fontSize: 11 }} tickLine={false} axisLine={false} />
-            <Tooltip content={ChartTooltip} cursor={{ stroke: '#a9c8cf', strokeWidth: 1 }} />
+            <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fill: 'var(--muted)', fontSize: 11 }} tickLine={false} axisLine={false} />
+            <Tooltip content={ChartTooltip} cursor={{ stroke: 'var(--muted)', strokeWidth: 1 }} />
             {shown.map((s) => (
               <Line
                 key={s.key}
@@ -83,8 +83,8 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
                 strokeWidth={2}
                 strokeDasharray={s.dash}
                 // Surfers: dots with a ring in the surface colour so they stay visible on top of lines.
-                dot={s.dot ? { r: 4, fill: s.color, stroke: '#0a3240', strokeWidth: 2 } : false}
-                activeDot={{ r: 5, stroke: '#0a3240', strokeWidth: 2 }}
+                dot={s.dot ? { r: 4, fill: s.color, stroke: 'var(--card)', strokeWidth: 2 } : false}
+                activeDot={{ r: 5, stroke: 'var(--card)', strokeWidth: 2 }}
                 connectNulls={false}
                 isAnimationActive={!reduce}
               />
@@ -139,7 +139,7 @@ function AiVsForecast({ model }: { model: ModelInfo }) {
   const learned = learnedFrom(model)
   const parts = [
     { n: aiCloser, label: 'AI closer', color: SERIES[1].color },
-    { n: same, label: 'Same', color: '#3d6470' },
+    { n: same, label: 'Same', color: 'var(--line)' },
     { n: simpleCloser, label: 'Rules closer', color: SERIES[0].color },
   ].filter((p) => p.n > 0)
 
@@ -150,11 +150,11 @@ function AiVsForecast({ model }: { model: ModelInfo }) {
           {/* The scoreboard: how often each was closer to what surfers said. */}
           <div className="mb-3 grid grid-cols-3 gap-2">
             <div className="flex flex-col">
-              <span className="font-display text-5xl leading-none font-black tabular-nums text-[#e2b23c]">{aiCloser}</span>
+              <span className="font-display text-5xl leading-none font-black tabular-nums text-accent">{aiCloser}</span>
               <span className="text-xs text-mist">AI closer</span>
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-5xl leading-none font-black tabular-nums text-[#8fbaf0]">{simpleCloser}</span>
+              <span className="font-display text-5xl leading-none font-black tabular-nums text-foam">{simpleCloser}</span>
               <span className="text-xs text-mist">Forecast closer</span>
             </div>
             <div className="flex flex-col">
@@ -219,7 +219,7 @@ function Swatch({ color, dash, dot }: { color: string; dash?: string; dot: boole
   return (
     <svg width="22" height="10" aria-hidden className="shrink-0">
       <line x1="1" x2="21" y1="5" y2="5" stroke={color} strokeWidth="2" strokeDasharray={dash} />
-      {dot && <circle cx="11" cy="5" r="3.5" fill={color} stroke="#0a3240" strokeWidth="1.5" />}
+      {dot && <circle cx="11" cy="5" r="3.5" fill={color} stroke="var(--card)" strokeWidth="1.5" />}
     </svg>
   )
 }

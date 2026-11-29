@@ -101,7 +101,7 @@ async function spotExtras(env: Env, spot: string): Promise<Record<string, unknow
   })
 }
 
-/** The home page: active spots, AI scores around now, today's crowd per spot. */
+/** The home page: active spots, AI scores for the next 36 h, today's crowd and the AI model summary per spot. */
 async function homeExtras(env: Env): Promise<Record<string, unknown> | null> {
   const db = publicDb(env)
   if (!db.ok) return null
@@ -113,7 +113,7 @@ async function homeExtras(env: Env): Promise<Record<string, unknown> | null> {
     ai: ids.then((list) =>
       db.call(
         `predictions?select=spot_id,valid_at,ai_score,ai_waves,ai_shape&spot_id=in.(${list})` +
-          `&valid_at=gte.${isoAt(now - 2 * 3600)}&valid_at=lte.${isoAt(now + 5 * 3600)}&ai_waves=not.is.null`,
+          `&valid_at=gte.${isoAt(now - 2 * 3600)}&valid_at=lte.${isoAt(now + 36 * 3600)}&ai_waves=not.is.null`,
       ),
     ),
     // Only what the list shows (count + most common crowd), one call per spot like the app did.
@@ -123,6 +123,27 @@ async function homeExtras(env: Env): Promise<Record<string, unknown> | null> {
         rows.map(async (r) => {
           const rep = (await db.call('rpc/spot_reports_today', { p_spot_id: r.id })) as { count: number; crowd: string | null }
           out[r.id] = { count: rep.count, crowd: rep.crowd }
+        }),
+      )
+      return out
+    }),
+    // Per spot: is a model in use, how many reports it learned from, and who was closer to the
+    // surfers lately (same numbers as the spot page's "Who called it"). Counts only.
+    model: spotsP.then(async (rows) => {
+      type Info = { active: boolean; scope: string | null; n_ratings: number | null; n_spots: number | null; compared: number; ai_closer: number; simple_closer: number }
+      const out: Record<string, Info> = {}
+      await Promise.all(
+        rows.map(async (r) => {
+          const m = (await db.call('rpc/spot_model_info', { p_spot_id: r.id, p_days: CHART_DAYS })) as Info
+          out[r.id] = {
+            active: m.active,
+            scope: m.scope,
+            n_ratings: m.n_ratings,
+            n_spots: m.n_spots,
+            compared: m.compared,
+            ai_closer: m.ai_closer,
+            simple_closer: m.simple_closer,
+          }
         }),
       )
       return out

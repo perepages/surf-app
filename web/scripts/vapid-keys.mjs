@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ENV = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '.env')
-const SUBJECT = 'https://isitworthsurf.vercel.app'
+const SUBJECT = 'https://meridianswell.vercel.app'
 const force = process.argv.includes('--force')
 
 let text = existsSync(ENV) ? readFileSync(ENV, 'utf8') : ''

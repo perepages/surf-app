@@ -47,7 +47,7 @@ class FileTest(unittest.TestCase):
             cf.build_file(SPOT, d)
 
     def test_index_slice(self):
-        f = cf.build_file(SPOT, data(200))
+        f = cf.build_file(SPOT, data(300))  # long enough for INDEX_AHEAD_H after hour 100
         now = datetime.fromtimestamp(START + 100 * 3600 + 1800, tz=timezone.utc)
         part = cf.build_index({"x": f}, now)["spots"]["x"]
         self.assertEqual(part["start"], START + (100 - cf.INDEX_PAST_H) * 3600)

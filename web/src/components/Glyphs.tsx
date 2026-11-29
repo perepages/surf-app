@@ -18,7 +18,7 @@ export function PowerMeter({ level, small = false }: { level: PowerLevel; small?
   return (
     <span className="flex gap-0.5" aria-hidden>
       {[1, 2, 3, 4].map((i) => (
-        <span key={i} className={`rounded-full ${small ? 'h-1 w-2' : 'h-1.5 w-3.5'} ${i <= level ? 'bg-foam' : 'bg-[#2e6676]'}`} />
+        <span key={i} className={`rounded-full ${small ? 'h-1 w-2' : 'h-1.5 w-3.5'} ${i <= level ? 'bg-foam' : 'bg-line'}`} />
       ))}
     </span>
   )

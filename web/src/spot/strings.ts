@@ -85,6 +85,7 @@ const en = {
   safety: 'Safety warnings',
 
   hourByHour: 'Hour by hour',
+  hourRows: { score: 'Score 1–5', waves: 'Waves, m', hour: 'Hour', sky: 'Sky' },
   tapHour: 'Tap an hour to see it above and below.',
   bestWindow: (a: string, b: string) => `Best ${a}–${b}`,
   embat: 'Embat fills in',
@@ -137,6 +138,70 @@ const en = {
   whyOpenSub: 'Right in this beach’s window.',
   whyStorm: 'Thunderstorm forecast',
 
+  // ---- Reading the surf: size at the beach, wind, surface, level, swells, the week
+  size: {
+    words: ['flat', 'ankle to knee', 'knee to thigh', 'thigh to waist', 'waist to chest', 'chest to head', 'head high to overhead', 'well overhead'] as string[],
+    atBeach: 'at the beach',
+    openSea: (m: string) => `open sea ${m} m`,
+  },
+  wind5: { glassy: 'Glassy', offshore: 'Offshore', crossOff: 'Cross-offshore', cross: 'Cross-shore', crossOn: 'Cross-onshore', onshore: 'Onshore' } as Record<string, string>,
+  surface: ['blown out', 'choppy', 'textured', 'clean', 'glassy'] as string[],
+  level: { beginner: 'Good for beginners', intermediate: 'Intermediate and up', experienced: 'Experienced only' } as Record<string, string>,
+  daySun: {
+    title: 'The day',
+    firstLight: 'First light',
+    lastLight: 'Last light',
+    water: 'Water',
+    air: 'Air',
+    wetsuit: 'Wetsuit',
+    uv: 'UV',
+    uvAdvice: ['no sun cream needed', 'sun cream', 'SPF 50, cover up'] as string[],
+  },
+  swells: {
+    title: 'Swells',
+    intro: 'Out at sea, waves travel in groups from different directions. Only the groups that point at this beach arrive. In each dial the light wedge is the side the beach is open to; the arrow is where that group comes from.',
+    every: (s: string) => `every ${s} s`,
+    reachText: { open: 'Comes straight in.', part: 'Part of it gets in.', blocked: 'The coast or the port is in the way: it barely reaches the beach.' } as Record<string, string>,
+    kinds: { swell: 'Main swell', secondary: 'Second swell', wind: 'Wind sea' } as Record<string, string>,
+    reach: { open: 'reaches the beach', part: 'partly blocked', blocked: 'blocked here' } as Record<string, string>,
+    share: (p: number) => `${p}% of the energy`,
+    none: 'No swell to speak of.',
+  },
+  better: (name: string, v: number, word: string) => `Better right now: ${name} · ${v}/5 ${word}`,
+  week: {
+    title: 'This week',
+    now: (parts: string) => `Now: ${parts}.`,
+    next: (day: string, from: string, to: string, size: string) => `Next good window: ${day} ${from}–${to}h, ${size}.`,
+    none: 'No good window in the next 7 days.',
+    builds: (day: string) => `The swell builds from ${day}.`,
+    drops: (day: string) => `It drops from ${day}.`,
+    steady: 'Similar size all week.',
+    nextShort: (day: string, from: string, to: string, v: number) => `Next good: ${day} ${from}–${to}h · ${v}/5`,
+    noneShort: 'Nothing good this week',
+  },
+
+  // ---- Top bar + About page
+  nav: { home: 'Home', about: 'About', menu: 'Pages' },
+  about: {
+    title: 'About MeridianSwell',
+    lead: 'A surf forecast for five beaches between Vilanova and Barcelona that learns from the people who surf them.',
+    howTitle: 'How it works',
+    steps: [
+      'Every three hours we take the wave, wind and weather forecast and score each hour from 1 to 5 with surf physics: swell size and period, which swells can reach each beach, how the wind hits it, rain and thunder.',
+      'After you surf, you rate how it really was. No account, three taps.',
+      'Every night a model compares forecasts, buoys, weather stations and ratings, and corrects the score for each beach. A new model is only used if it beats the plain forecast.',
+    ] as string[],
+    principlesTitle: 'What we stick to',
+    principles: [
+      'Only well-known public spots, already on mainstream forecast sites.',
+      'Free, no ads, no account, no tracking cookies.',
+    ] as string[],
+    creditsTitle: 'Data',
+    credits: 'Weather data by Open-Meteo.com. Buoys: Puertos del Estado (used for training only). Weather stations: Meteocat. Map: © OpenStreetMap contributors.',
+    privacy: 'What we save (privacy)',
+    back: 'Back to the spots',
+  },
+
   // ---- Home page (all spots)
   home: {
     title: 'Surf right now',
@@ -164,6 +229,8 @@ const en = {
     addFav: (town: string) => `Add ${town} to your spots`,
     removeFav: (town: string) => `Remove ${town} from your spots`,
     mapLabel: 'Map of surf spots. Tap a spot to open it.',
+    aiScore: (ai: number, n: number) => `Last 14 days: the AI was closer to surfers on ${ai} of ${n} rated hours`,
+    aiNotYet: 'No AI here yet: the score is surf physics only. Your ratings will train it.',
   },
 
   // ---- "Rate your session" sheet
@@ -349,6 +416,7 @@ const ca: Strings = {
   safety: 'Avisos de seguretat',
 
   hourByHour: 'Hora a hora',
+  hourRows: { score: 'Nota 1–5', waves: 'Onades, m', hour: 'Hora', sky: 'Cel' },
   tapHour: 'Toca una hora per veure-la a dalt i a sota.',
   bestWindow: (a, b) => `Millor ${a}–${b}`,
   embat: 'Entra l’embat',
@@ -401,6 +469,68 @@ const ca: Strings = {
   whyOpenSub: 'Just dins la finestra d’aquesta platja.',
   whyStorm: 'Previsió de tempesta',
 
+  size: {
+    words: ['pla', 'turmell a genoll', 'genoll a cuixa', 'cuixa a cintura', 'cintura a pit', 'pit a cap', 'cap a per sobre', 'molt per sobre del cap'],
+    atBeach: 'a la platja',
+    openSea: (m) => `mar endins ${m} m`,
+  },
+  wind5: { glassy: 'Glassy', offshore: 'Terral', crossOff: 'Terral creuat', cross: 'Lateral', crossOn: 'Lateral de mar', onshore: 'De mar' },
+  surface: ['desfet', 'picat', 'amb textura', 'net', 'glassy'],
+  level: { beginner: 'Bo per començar', intermediate: 'Nivell mitjà o més', experienced: 'Només per a experts' },
+  daySun: {
+    title: 'El dia',
+    firstLight: 'Primera llum',
+    lastLight: 'Última llum',
+    water: 'Aigua',
+    air: 'Aire',
+    wetsuit: 'Neoprè',
+    uv: 'UV',
+    uvAdvice: ['no cal crema', 'crema solar', 'SPF 50, tapa’t'],
+  },
+  swells: {
+    title: 'Onades',
+    intro: 'Mar endins, les onades viatgen en grups des de direccions diferents. Només arriben els grups que apunten cap a aquesta platja. A cada esfera, la falca clara és el costat obert de la platja i la fletxa indica d’on ve el grup.',
+    every: (s) => `cada ${s} s`,
+    reachText: { open: 'Entra de cara.', part: 'En part hi entra.', blocked: 'La costa o el port el tapen: gairebé no arriba a la platja.' },
+    kinds: { swell: 'Mar de fons principal', secondary: 'Segon mar de fons', wind: 'Mar de vent' },
+    reach: { open: 'arriba a la platja', part: 'mig tapat', blocked: 'tapat aquí' },
+    share: (p) => `${p}% de l’energia`,
+    none: 'No hi ha mar de fons a destacar.',
+  },
+  better: (name, v, word) => `Ara és millor: ${name} · ${v}/5 ${word}`,
+  week: {
+    title: 'Aquesta setmana',
+    now: (parts) => `Ara: ${parts}.`,
+    next: (day, from, to, size) => `Propera bona finestra: ${day} ${from}–${to}h, ${size}.`,
+    none: 'Cap bona finestra en els propers 7 dies.',
+    builds: (day) => `El mar de fons creix a partir de ${day}.`,
+    drops: (day) => `Baixa a partir de ${day}.`,
+    steady: 'Mida semblant tota la setmana.',
+    nextShort: (day, from, to, v) => `Propera bona: ${day} ${from}–${to}h · ${v}/5`,
+    noneShort: 'Res de bo aquesta setmana',
+  },
+
+  nav: { home: 'Inici', about: 'Sobre', menu: 'Pàgines' },
+  about: {
+    title: 'Sobre MeridianSwell',
+    lead: 'Una previsió de surf per a cinc platges entre Vilanova i Barcelona que aprèn de la gent que les surfeja.',
+    howTitle: 'Com funciona',
+    steps: [
+      'Cada tres hores agafem la previsió d’onades, vent i temps i puntuem cada hora de l’1 al 5 amb la física del surf: mida i període de l’onada, quines onades poden arribar a cada platja, com hi bufa el vent, pluja i tempesta.',
+      'Quan surts de l’aigua, puntues com ha anat de debò. Sense compte, tres tocs.',
+      'Cada nit un model compara previsions, boies, estacions meteorològiques i valoracions, i corregeix la nota de cada platja. Un model nou només s’usa si millora la previsió sola.',
+    ],
+    principlesTitle: 'El que mantenim',
+    principles: [
+      'Només spots públics i coneguts, que ja surten a les webs de previsió habituals.',
+      'Gratis, sense anuncis, sense compte, sense galetes de seguiment.',
+    ],
+    creditsTitle: 'Dades',
+    credits: 'Dades meteorològiques d’Open-Meteo.com. Boies: Puertos del Estado (només per entrenar). Estacions: Meteocat. Mapa: © col·laboradors d’OpenStreetMap.',
+    privacy: 'Què desem (privacitat)',
+    back: 'Tornar als spots',
+  },
+
   home: {
     title: 'Surf ara mateix',
     coastNow: 'La costa ara',
@@ -427,6 +557,8 @@ const ca: Strings = {
     addFav: (town) => `Afegeix ${town} als teus spots`,
     removeFav: (town) => `Treu ${town} dels teus spots`,
     mapLabel: 'Mapa dels spots. Toca un spot per obrir-lo.',
+    aiScore: (ai, n) => `Últims 14 dies: la IA s’ha acostat més als surfistes en ${ai} de ${n} hores valorades`,
+    aiNotYet: 'Encara no hi ha IA aquí: la nota és només física del surf. Les teves valoracions l’entrenaran.',
   },
 
   rate: {
@@ -607,6 +739,7 @@ const es: Strings = {
   safety: 'Avisos de seguridad',
 
   hourByHour: 'Hora a hora',
+  hourRows: { score: 'Nota 1–5', waves: 'Olas, m', hour: 'Hora', sky: 'Cielo' },
   tapHour: 'Toca una hora para verla arriba y abajo.',
   bestWindow: (a, b) => `Mejor ${a}–${b}`,
   embat: 'Entra el embat',
@@ -659,6 +792,68 @@ const es: Strings = {
   whyOpenSub: 'Justo dentro de la ventana de esta playa.',
   whyStorm: 'Previsión de tormenta',
 
+  size: {
+    words: ['plano', 'tobillo a rodilla', 'rodilla a muslo', 'muslo a cintura', 'cintura a pecho', 'pecho a cabeza', 'cabeza a por encima', 'muy por encima de la cabeza'],
+    atBeach: 'en la playa',
+    openSea: (m) => `mar adentro ${m} m`,
+  },
+  wind5: { glassy: 'Glassy', offshore: 'Terral', crossOff: 'Terral cruzado', cross: 'Cruzado', crossOn: 'Cruzado de mar', onshore: 'De mar' },
+  surface: ['revuelto', 'picado', 'con textura', 'limpio', 'glassy'],
+  level: { beginner: 'Bueno para empezar', intermediate: 'Nivel medio o más', experienced: 'Solo para expertos' },
+  daySun: {
+    title: 'El día',
+    firstLight: 'Primera luz',
+    lastLight: 'Última luz',
+    water: 'Agua',
+    air: 'Aire',
+    wetsuit: 'Neopreno',
+    uv: 'UV',
+    uvAdvice: ['no hace falta crema', 'crema solar', 'SPF 50, tápate'],
+  },
+  swells: {
+    title: 'Mares de fondo',
+    intro: 'Mar adentro, las olas viajan en grupos desde direcciones distintas. Solo llegan los grupos que apuntan a esta playa. En cada esfera, la cuña clara es el lado abierto de la playa y la flecha indica de dónde viene el grupo.',
+    every: (s) => `cada ${s} s`,
+    reachText: { open: 'Entra de cara.', part: 'En parte entra.', blocked: 'La costa o el puerto lo tapan: casi no llega a la playa.' },
+    kinds: { swell: 'Mar de fondo principal', secondary: 'Segundo mar de fondo', wind: 'Mar de viento' },
+    reach: { open: 'llega a la playa', part: 'medio tapado', blocked: 'tapado aquí' },
+    share: (p) => `${p}% de la energía`,
+    none: 'No hay mar de fondo a destacar.',
+  },
+  better: (name, v, word) => `Ahora es mejor: ${name} · ${v}/5 ${word}`,
+  week: {
+    title: 'Esta semana',
+    now: (parts) => `Ahora: ${parts}.`,
+    next: (day, from, to, size) => `Próxima buena ventana: ${day} ${from}–${to}h, ${size}.`,
+    none: 'Ninguna buena ventana en los próximos 7 días.',
+    builds: (day) => `El mar de fondo sube a partir del ${day}.`,
+    drops: (day) => `Baja a partir del ${day}.`,
+    steady: 'Tamaño parecido toda la semana.',
+    nextShort: (day, from, to, v) => `Próxima buena: ${day} ${from}–${to}h · ${v}/5`,
+    noneShort: 'Nada bueno esta semana',
+  },
+
+  nav: { home: 'Inicio', about: 'Acerca de', menu: 'Páginas' },
+  about: {
+    title: 'Acerca de MeridianSwell',
+    lead: 'Una previsión de surf para cinco playas entre Vilanova y Barcelona que aprende de la gente que las surfea.',
+    howTitle: 'Cómo funciona',
+    steps: [
+      'Cada tres horas tomamos la previsión de olas, viento y tiempo y puntuamos cada hora del 1 al 5 con la física del surf: tamaño y periodo de la ola, qué mares de fondo pueden llegar a cada playa, cómo sopla el viento, lluvia y tormenta.',
+      'Al salir del agua, puntúas cómo ha ido de verdad. Sin cuenta, tres toques.',
+      'Cada noche un modelo compara previsiones, boyas, estaciones meteorológicas y valoraciones, y corrige la nota de cada playa. Un modelo nuevo solo se usa si mejora la previsión sola.',
+    ],
+    principlesTitle: 'Lo que mantenemos',
+    principles: [
+      'Solo spots públicos y conocidos, que ya salen en las webs de previsión habituales.',
+      'Gratis, sin anuncios, sin cuenta, sin cookies de seguimiento.',
+    ],
+    creditsTitle: 'Datos',
+    credits: 'Datos meteorológicos de Open-Meteo.com. Boyas: Puertos del Estado (solo para entrenar). Estaciones: Meteocat. Mapa: © colaboradores de OpenStreetMap.',
+    privacy: 'Qué guardamos (privacidad)',
+    back: 'Volver a los spots',
+  },
+
   home: {
     title: 'Surf ahora mismo',
     coastNow: 'La costa ahora',
@@ -685,6 +880,8 @@ const es: Strings = {
     addFav: (town) => `Añade ${town} a tus spots`,
     removeFav: (town) => `Quita ${town} de tus spots`,
     mapLabel: 'Mapa de los spots. Toca un spot para abrirlo.',
+    aiScore: (ai, n) => `Últimos 14 días: la IA se acercó más a los surfistas en ${ai} de ${n} horas valoradas`,
+    aiNotYet: 'Aún no hay IA aquí: la nota es solo física del surf. Tus valoraciones la entrenarán.',
   },
 
   rate: {

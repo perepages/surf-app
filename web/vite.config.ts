@@ -108,6 +108,27 @@ function devApi(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const env = loadEnv(server.config.mode, resolve(server.config.root, '..'), '')
+      // Preview forecast files built on this laptop before they're published:
+      // `python -m jobs.collect_forecast --dry-run --save-files explore_out/forecast-files`, then
+      // LOCAL_FORECAST_FILES=explore_out/forecast-files (path from the repo root) in .env or the
+      // shell. The forecast function's storage reads are then answered from that folder. Dev only.
+      const localFiles = (process.env.LOCAL_FORECAST_FILES ?? env.LOCAL_FORECAST_FILES ?? '').trim()
+      if (localFiles) {
+        const dir = resolve(server.config.root, '..', localFiles)
+        const realFetch = globalThis.fetch
+        globalThis.fetch = async (input, init) => {
+          const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+          const m = url.match(/\/storage\/v1\/object\/forecast-files\/(.+)$/)
+          if (!m) return realFetch(input, init)
+          try {
+            const body = readFileSync(join(dir, decodeURIComponent(m[1])), 'utf8')
+            return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
+          } catch {
+            return new Response('{"error":"not_found"}', { status: 400 })
+          }
+        }
+        server.config.logger.info(`  forecast files from ${dir} (LOCAL_FORECAST_FILES)`)
+      }
       const routes: Record<string, (r: Request, e: Record<string, string | undefined>) => Promise<Response>> = {
         '/api/admin': async (r, e) => ((await server.ssrLoadModule('/api/admin.ts')) as typeof import('./api/admin.ts')).handleAdmin(r, e),
         '/api/forecast': async (r, e) =>

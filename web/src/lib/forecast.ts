@@ -10,11 +10,13 @@ import type { Spot } from './spot'
 import { CACHE_TTL_MS, FETCHED_AT_KEY, FILE_VERSION, OLD_AFTER_MS, forecastUrl } from './forecastRequest'
 import { FORECAST_TIMEOUT_MS, untilAbort, withTimeout } from './http'
 
-const CACHE_VERSION = 5 // bump when the cached shape or request changes
+const CACHE_VERSION = 6 // bump when the cached shape or request changes
 /** Spots whose full forecast stays saved on the phone (opens offline). */
 const MAX_SAVED_SPOTS = 6
-/** Today + the next 3 days (the file has one more, so a late file still covers them). */
-const SHOWN_DAYS = 4
+/** Today + the next 7 days (the job's files reach >= 7 days ahead since 2026-11-29). */
+const SHOWN_DAYS = 8
+/** A last day with fewer hours than this is only partly covered by the file: not shown. */
+const MIN_DAY_HOURS = 12
 
 export interface HourConditions {
   /** Unix seconds, UTC. */
@@ -43,6 +45,7 @@ export interface HourConditions {
   weatherCode?: number | null // WMO; 95/96/99 = thunderstorm
   cape?: number | null // J/kg
   airTemp?: number | null // °C
+  uvIndex?: number | null // UV index (only in files published from 2026-11-29)
 }
 
 export interface ForecastDay {
@@ -91,7 +94,7 @@ const NUMBER_FIELDS = [
   'windSpeed', 'windDirection', 'windGusts', 'tide',
   'secondarySwellHeight', 'secondarySwellPeriod', 'secondarySwellDirection',
   'windWaveHeight', 'windWavePeriod', 'windWaveDirection',
-  'seaTemp', 'precipitation', 'precipProb', 'weatherCode', 'cape', 'airTemp',
+  'seaTemp', 'precipitation', 'precipProb', 'weatherCode', 'cape', 'airTemp', 'uvIndex',
 ] as const
 
 /** The file's columns -> one HourConditions per hour. */
@@ -163,7 +166,8 @@ async function fetchFromServer(spotId: string, signal?: AbortSignal): Promise<{ 
     }
     day.hours.push(h)
   }
-  // Up to today + 3 days (the file's 5th day is only there in case the job runs late).
+  // Up to today + 7 days; a partly covered last day is left out.
+  while (days.length > 1 && days[days.length - 1].hours.length < MIN_DAY_HOURS) days.pop()
   const today = localDate(Date.now() / 1000)
   const first = days.findIndex((d) => d.date >= today)
   const shown = first < 0 ? days : days.slice(0, first + SHOWN_DAYS)

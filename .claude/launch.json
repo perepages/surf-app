@@ -56,6 +56,21 @@
         "4174"
       ],
       "port": 4174
+    },
+    {
+      "name": "web-local-files",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev:local-files",
+        "--",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
+      "port": 5176
     }
   ]
 }

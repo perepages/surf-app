@@ -1252,6 +1252,106 @@ Money
     (fake send removed from that browser's 3-a-day log). Server: real extras for home + spot; a
     wrong public key still serves the forecast with empty extras. `docs/free-plan-limits.md`
     updated (Supabase egress no longer grows with visitors).
+- [x] Step 52 (2026-11-29): new look from two mockups (dark-green home with a framed photo;
+  off-white spot page). Released in 0.8.0.
+  My choices: **renamed to MeridianSwell** (wordmark `spot/Logo.tsx` between two hairlines,
+  page titles, manifest name + short name, `apple-mobile-web-app-title`, `og:site_name`,
+  `SHARE_TITLE`/`SHARE_DESCRIPTION`; the address stays isitworthsurf.vercel.app; `og.png` and
+  the poster still show the old design: re-run `npm run share-kit` after updating its
+  drawing); **Big Shoulders kept** (no serif); **home green, spot pages light**.
+  - Palette (`index.css`): default = deep green (#2f4f4a page, off-white text, sand #f6b95a
+    accent); `html[data-theme='light']` = off-white (#f3f3ef page, white cards, #24413c text,
+    darker accent/green/coral so text keeps >= 4.5:1). Set by `App.tsx` (spot pages, before
+    paint) and by an inline script in `index.html` on the first load. Score colours unchanged;
+    text on them is the fixed `ink` (#102a26). `--on-solid` = text on solid buttons.
+  - Top bar (`spot/ui.tsx` `TopBar`): desktop Home · About · CA ES EN | wordmark centred |
+    spots + settings icon; phone wordmark + language + settings, then one scrolling row
+    (Home, About, spots). Language = plain words, chosen one underlined.
+  - Home hero: photo framed (inset 8%/7%) on the green page with a green tint, "Best right now"
+    + pips, the spot name very large over the frame's left edge, conditions, off-white
+    "Open <spot>" button on the frame's bottom-right corner (full width on phones).
+  - Spot hero: colour photo with an off-white wash over the top ~2/3 (dark-green text), the
+    wave visible below; name, verdict, "Go at", pips, conditions at the top, square dark-green
+    "Rate your session" + Alert + Save at the bottom (phones get 11 rem of photo below them).
+    Rest of the spot page = same structure, light colours (chart too).
+  - New `#about` page (`spot/AboutPage.tsx`, CA/ES/EN): what it is, how it works (3-hourly
+    forecast + physics, ratings, nightly model only if it beats the forecast), principles that
+    are true today (public spots only; free, no ads, no account, no tracking cookies), data
+    credits, link to privacy. Footer links About + Privacy.
+  - Corners squared (2-4 px). Checked in the dev app at 390 and 1280 px (home, 2 spot pages,
+    rating sheet on the light theme, About), no sideways scroll, no console errors; `tsc`,
+    lint, build pass. Not checked on a real phone.
+  - Same day, after my review: green -> **slate blue #3f5b63** (cards darker #36515a so small
+    grey text keeps >= 4.5:1); spot pages **pale blue-grey #d9e1e3** (cards #e6ecee, text
+    #263f47) instead of off-white, so home -> spot isn't a hard jump; photo washes use the page
+    colour (`color-mix` on `--sea`). Top bar: left = Home · About · CA ES EN · Your surf (moved
+    from the right) in **fixed-width slots**, so switching language moves nothing (measured:
+    identical positions in all 3); right = spots only. Home spot cards (colour photo strips)
+    -> **full-width rows**: score now, name/beach/word, the daylight hours left today (or
+    tomorrow's) as score bars + "Best HH–HH", waves/period/swell, wind + offshore/cross/onshore,
+    sky icon + rain % + water temperature, crowd, and an **AI line**: "Last 14 days: the AI was
+    closer to surfers on N of M rated hours" / "Learned from N reports" / "No AI here yet: the
+    score is surf physics only. Your ratings will train it." (CA/ES/EN). For that,
+    `web/api/forecast.ts` home extras add `model` (per spot `spot_model_info`, counts only)
+    and AI scores now reach +36 h (was +5 h); `lib/spotList.ts` keeps `model` in the saved copy.
+    Checked: model summary arrives in the cached answer; all three AI wordings (one faked in the
+    browser's saved copy, removed after); 390 + 1280 px, no sideways scroll; build passes.
+- [x] Step 53 (2026-11-29): "level up" after comparing with Surfline, surf-forecast.com,
+  prevision.surf and BCN Surf School (my picks: no spot guide, no tide times, no cams for now,
+  no public buoy data). Not released (uncommitted on `demo/new-design`).
+  - Job (`jobs/collect_forecast.py`): `FORECAST_DAYS` 5 -> 8 (files reach >= 7 days ahead;
+    Open-Meteo counts days per 14, so same cost; checked: waves + weather go 10 days at our
+    spots), `forecasts` rows still stop at 96 h (DB unchanged); `uv_index` asked for the files
+    only (`FILE_ONLY_WEATHER_VARS`, no column) -> `uvIndex`; `INDEX_AHEAD_H` 36 -> 168 (home
+    file 114 KB, ~25 KB compressed). Dry run OK (spot files 51 KB). Test fixture lengthened.
+  - `web/src/spot/surfWords.ts`: size at the beach from the physics breaking height in bands
+    (0–0.2 flat, 0.2–0.4 ankle-knee, … 1.4–1.9 head-overhead, 1.9+), 5 wind states (glassy <
+    5 km/h, offshore <= 30° from straight offshore, cross-off <= 67.5°, cross <= 112.5°, cross-on
+    <= 150°, onshore), surface words from Shape (blown out / choppy / textured / clean /
+    glassy), level (< 0.8 m beginners, < 1.5 m intermediate, else experienced), swell trains
+    with deep-water power + share + reach (window factor >= 0.9 open, >= 0.3 part, else
+    blocked), best / next good window (3+ = GO).
+  - Spot page: hero "0.4–0.6 m at the beach · knee to thigh · clean", open-sea height + wind
+    state below, level tag, **"Better right now: <spot> · 2/5"** (from the home list saved on
+    the phone, < 3 h old, daylight only; no extra download). Readings: waves = beach size +
+    words + surface + open sea; wind tag = 5 states; new **"The day"** block (first/last light =
+    sunrise -30 / sunset +30 min, water + wetsuit, air, UV max of the day + advice). New
+    **Swells** card (each train: height, period, direction, power + share bar, reaches /
+    partly blocked / blocked). Hour by hour: all days (up to 8 tabs, scrolling). Next days ->
+    **This week** with a written summary (now, next good window, builds / drops / steady from
+    the daily max breaking height) and per day: best window, size band, sky.
+  - Home: rows show beach size + words, wind state, **"Next good: <day> HH–HH · N/5"** (or
+    nothing good this week), hero shows beach size + level. Strings in CA/ES/EN.
+  - Checked in the dev app at 390 + 1280 px (still on the live 5-day files: the week shows the
+    days available; UV appears once the new job publishes). `tsc`, lint, build, job tests pass.
+  - After my review (same day): the app itself capped the forecast at today + 3
+    (`SHOWN_DAYS` in `lib/forecast.ts`): now today + 7 (a partly covered last day is dropped;
+    cache v6). Hour by hour: row names on the left (Score 1–5 / Waves m / Hour / Sky) and a new
+    **metres row** = breaking height at the beach every hour (phones: every other hour).
+    Swells rewritten for clarity: intro sentence, one card per wave group with a small dial
+    (light wedge = the side the beach is open to, arrow = where the group comes from, coloured
+    by how much gets in), "0.4 m · every 5 s · from the E (Llevant)" + "Comes straight in /
+    Part of it gets in / The coast or the port is in the way". Why this score: the three bars
+    became **picture cards** (Waves = a wave next to a 1.7 m person; Shape = three water lines,
+    rougher when worse, whitecaps when blown out; Comfort = sky icon from the comfort cause).
+  - Local preview of job files without publishing: `python -m jobs.collect_forecast --dry-run
+    --no-thin --save-files explore_out/forecast-files`, then `npm --prefix web run
+    dev:local-files` (mode `localfiles`, root `.env.localfiles` sets `LOCAL_FORECAST_FILES`;
+    `vite.config.ts` devApi answers the forecast function's storage reads from that folder;
+    dev only). `.claude/launch.json` `web-local-files` (port 5176).
+  - **Needs the job pushed to `main`** for the 7-day files and UV; the 0.7.2 app copes with the
+    longer files (from reading its code: unknown fields are ignored and extra days only lengthen its lists; not tested).
+- [x] **Released 2026-11-29 as app 0.8.0** (steps 52-53: MeridianSwell design, blue/pale palettes,
+  About page, full-width home rows with AI line, beach size + body words, 5 wind states, level,
+  better nearby, The day, Swells, 7-day week + summary, labelled hour rows with metres, picture
+  rating cards; job: 8 forecast days + UV in the files, home file 7 days ahead).
+  **Main address is now `https://meridianswell.vercel.app`** (set by me in Vercel):
+  `SITE_URL` in `web/src/lib/site.ts` (canonical, og:url/og:image, `/rate` link), share-kit
+  README and the `vapid-keys.mjs` default subject updated. `isitworthsurf.vercel.app` 307-redirects
+  to it; **`surfwithai.vercel.app` now answers 404** (any old link/QR with it is dead; no poster
+  was printed). The GitHub secret `VAPID_SUBJECT` still says isitworthsurf (only a contact URL
+  for push services; works, change when convenient). `og.png` + posters still show the old
+  design: re-run `npm run share-kit` after updating its drawing.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

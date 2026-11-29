@@ -1,11 +1,12 @@
 import { LazyMotion, MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { ErrorBoundary, SectionFailed } from './components/ErrorBoundary'
 import { useModelInfo } from './lib/modelInfo'
 import { useReports } from './lib/reports'
 import { linkClick, spotPath, useRoute } from './lib/route'
 import { DEFAULT_SPOT_ID } from './lib/spot'
 import { useSpotList } from './lib/spotList'
+import { AboutPage } from './spot/AboutPage'
 import { HomePage } from './spot/HomePage'
 import { IconBack } from './spot/Icons'
 import { SpotScreen } from './spot/SpotScreen'
@@ -26,7 +27,7 @@ const PrivacyPage = lazy(() => import('./components/PrivacyPage').then((m) => ({
 const OPENED_TO_RATE = window.location.pathname.replace(/\/+$/, '') === '/rate' || window.location.hash === '#rate'
 if (OPENED_TO_RATE) window.history.replaceState(null, '', spotPath(DEFAULT_SPOT_ID))
 
-/** "#privacy" shows the privacy page; anything else the forecast. No router needed for two views. */
+/** "#privacy" and "#about" show those pages; anything else the forecast. No router needed. */
 function useHash(): string {
   const [hash, setHash] = useState(() => window.location.hash)
   useEffect(() => {
@@ -44,8 +45,20 @@ export default function App() {
   const route = useRoute()
   const now = useNow()
   const online = useOnline()
-  const showPrivacy = useHash() === '#privacy'
+  const hash = useHash()
+  const showPrivacy = hash === '#privacy'
+  const showAbout = hash === '#about'
   const wide = !showPrivacy
+
+  // Spot pages are off-white, everything else deep green (index.css `data-theme`). Set before
+  // paint so a spot page never flashes green; index.html does the same for the first load.
+  const light = route.name === 'spot' && !showPrivacy && !showAbout
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    if (light) root.dataset.theme = 'light'
+    else delete root.dataset.theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#d9e1e3' : '#3f5b63')
+  }, [light])
 
   return (
     // reducedMotion="user": Framer skips transform/layout animations when the OS asks for less motion.
@@ -60,6 +73,8 @@ export default function App() {
             <PrivacyPage />
           </Suspense>
         </ErrorBoundary>
+      ) : showAbout ? (
+        <AboutPage />
       ) : route.name === 'home' ? (
         <Home now={now} online={online} />
       ) : (
@@ -69,6 +84,9 @@ export default function App() {
       <footer className="mt-auto px-4 pt-10 pb-6 text-xs text-mist sm:px-10">
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foam">
           Weather data by Open-Meteo.com
+        </a>
+        <a href="#about" className="ml-4 underline underline-offset-2 hover:text-foam">
+          About
         </a>
         <a href="#privacy" className="ml-4 underline underline-offset-2 hover:text-foam">
           Privacy

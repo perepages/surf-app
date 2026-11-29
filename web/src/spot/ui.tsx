@@ -28,7 +28,7 @@ export const kmhToKn = (k: number) => Math.round(k / 1.852)
 export const VERDICT_TEXT: Record<number, string> = { 1: 'text-coral-text', 2: 'text-sand', 3: 'text-glass', 4: 'text-glass', 5: 'text-epic-soft' }
 export const SCORE_FILL: Record<number, string> = { 1: 'border-s1 bg-s1', 2: 'border-s2 bg-s2', 3: 'border-s3 bg-s3', 4: 'border-s4 bg-s4', 5: 'border-s5 bg-s5' }
 /** Score blocks (hour bars, chips): background + readable text. */
-export const BAR_BG: Record<number, string> = { 1: 'bg-s1 text-abyss', 2: 'bg-s2 text-abyss', 3: 'bg-s3 text-abyss', 4: 'bg-s4 text-abyss', 5: 'bg-s5 text-white' }
+export const BAR_BG: Record<number, string> = { 1: 'bg-s1 text-ink', 2: 'bg-s2 text-ink', 3: 'bg-s3 text-ink', 4: 'bg-s4 text-ink', 5: 'bg-s5 text-white' }
 /** How the wind hits the beach: green offshore (helps), sand cross, coral onshore (spoils). */
 export const REL_TEXT: Record<string, string> = { offshore: 'text-glass', cross: 'text-sand', onshore: 'text-coral-text' }
 export const REL_TAG: Record<string, string> = { offshore: 'bg-glass/15 text-glass', cross: 'bg-sand/15 text-sand', onshore: 'bg-coral/20 text-coral-text' }
@@ -40,7 +40,7 @@ export function Pips({ value, size = 10 }: { value: number; size?: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <span
           key={i}
-          className={`rounded-full border ${i <= value ? SCORE_FILL[value] : 'border-[#4b8392]'}`}
+          className={`rounded-full border ${i <= value ? SCORE_FILL[value] : 'border-mist/60'}`}
           style={{ width: size, height: size }}
         />
       ))}
@@ -51,10 +51,12 @@ export function Pips({ value, size = 10 }: { value: number; size?: number }) {
 // ---------------------------------------------------------------- photo
 
 /**
- * The spot photo as a duotone background (grey photo at low opacity over the sea colour, so text
- * on it keeps >= 4.5:1). Phones get the small copy, desktops the large one.
+ * The spot photo behind the hero text. 'light' (spot pages): the photo in colour, with an
+ * off-white wash over the top two thirds where the text sits (dark-green text keeps >= 4.5:1)
+ * fading out so the waves show below. 'duo': grey photo at low opacity over the page colour.
+ * Phones get the small copy, desktops the large one.
  */
-export function HeroPhoto({ src, thumb, slug, t }: { src: string | null; thumb?: string | null; slug: string; t: Strings }) {
+export function HeroPhoto({ src, thumb, slug, t, tone = 'duo' }: { src: string | null; thumb?: string | null; slug: string; t: Strings; tone?: 'duo' | 'light' }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [src])
   if (!src || failed) {
@@ -65,17 +67,34 @@ export function HeroPhoto({ src, thumb, slug, t }: { src: string | null; thumb?:
       </div>
     )
   }
+  const img = (cls: string) => (
+    <img
+      src={src}
+      srcSet={thumb ? `${thumb} 640w, ${src} 1600w` : undefined}
+      sizes="(min-width: 1024px) 66vw, 100vw"
+      alt=""
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={`absolute inset-0 size-full object-cover ${cls}`}
+    />
+  )
+  if (tone === 'light') {
+    return (
+      <div className="absolute inset-0 bg-sea" aria-hidden>
+        {img('object-[50%_70%]')}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              'linear-gradient(to bottom, color-mix(in srgb, var(--sea) 94%, transparent) 0%, color-mix(in srgb, var(--sea) 90%, transparent) 55%, color-mix(in srgb, var(--sea) 55%, transparent) 75%, transparent 92%)',
+          }}
+        />
+      </div>
+    )
+  }
   return (
     <div className="absolute inset-0 bg-sea" aria-hidden>
-      <img
-        src={src}
-        srcSet={thumb ? `${thumb} 640w, ${src} 1600w` : undefined}
-        sizes="(min-width: 1024px) 66vw, 100vw"
-        alt=""
-        decoding="async"
-        onError={() => setFailed(true)}
-        className="absolute inset-0 size-full object-cover opacity-[0.26] mix-blend-luminosity grayscale"
-      />
+      {img('opacity-[0.26] mix-blend-luminosity grayscale')}
       <div className="absolute inset-0 bg-sea/40 lg:bg-sea/15" />
     </div>
   )
@@ -83,8 +102,13 @@ export function HeroPhoto({ src, thumb, slug, t }: { src: string | null; thumb?:
 
 // ---------------------------------------------------------------- top bar
 
-/** Logo (home), the spots (current one underlined), language, "Your surf" and its sheet. */
-export function TopBar({ current }: { current: string | null }) {
+type Page = 'home' | 'about' | null
+
+/**
+ * Desktop: Home · About · CA ES EN on the left, the wordmark in the centre, the spots + "Your
+ * surf" on the right. Phone: wordmark + language + settings, then one scrolling row of links.
+ */
+export function TopBar({ current, page = null }: { current: string | null; page?: Page }) {
   const [lang, t, setLang] = useLang()
   const { prefs } = usePrefs()
   const prefsSet = !!prefsSummary(prefs)
@@ -94,56 +118,91 @@ export function TopBar({ current }: { current: string | null }) {
     setLoaded(true)
     setOpen(true)
   }
-  return (
-    <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-10">
-      <div className="flex items-center justify-between gap-3">
-        <a href="/" onClick={linkClick} className="flex min-w-0 shrink items-center gap-2 text-foam" aria-label={t.allSpots}>
-          {current && <IconBack size={16} className="text-mist lg:hidden" />}
-          <Logo className="h-7 w-auto max-w-full min-w-0" />
+  const link = (on: boolean) =>
+    `-mb-px flex min-h-11 items-center border-b-2 whitespace-nowrap ${on ? 'border-accent text-foam' : 'border-transparent text-mist hover:text-foam'}`
+  // Fixed-width slots: switching language changes the words, never where things sit.
+  const pageLinks = (
+    <>
+      <li className="w-[4.5rem] shrink-0">
+        <a href="/" onClick={linkClick} aria-current={page === 'home' ? 'page' : undefined} className={link(page === 'home')}>
+          {t.nav.home}
         </a>
-        <div className="flex items-center gap-1 lg:hidden">
+      </li>
+      <li className="w-[6rem] shrink-0">
+        <a href="#about" aria-current={page === 'about' ? 'page' : undefined} className={link(page === 'about')}>
+          {t.nav.about}
+        </a>
+      </li>
+    </>
+  )
+  const spotLinks = SPOT_DESIGN.map((s) => (
+    <li key={s.slug}>
+      <a href={spotPath(s.slug)} onClick={linkClick} aria-current={s.slug === current ? 'page' : undefined} className={link(s.slug === current)}>
+        {s.name}
+      </a>
+    </li>
+  ))
+  const settingsIcon = (
+    <button
+      type="button"
+      onClick={onPrefs}
+      aria-haspopup="dialog"
+      aria-label={t.yourSurf}
+      title={t.yourSurf}
+      className={`grid size-11 shrink-0 place-items-center rounded-[2px] hover:bg-inner ${prefsSet ? 'text-accent' : 'text-stone2'}`}
+    >
+      <IconSliders />
+    </button>
+  )
+
+  return (
+    <header className="text-sm font-medium">
+      {/* Phone */}
+      <div className="flex flex-col gap-2 lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <a href="/" onClick={linkClick} className="flex min-w-0 shrink items-center gap-2 text-foam" aria-label={t.allSpots}>
+            {current && <IconBack size={16} className="shrink-0 text-mist" />}
+            <Logo />
+          </a>
+          <div className="flex items-center gap-1">
+            <LangToggle lang={lang} setLang={setLang} />
+            {settingsIcon}
+          </div>
+        </div>
+        <nav aria-label={t.nav.menu} className="-mx-4 overflow-x-auto px-4">
+          <ul className="flex min-w-max items-center gap-5 border-b border-line">
+            {pageLinks}
+            <li aria-hidden className="h-4 w-px bg-line" />
+            {spotLinks}
+          </ul>
+        </nav>
+      </div>
+
+      {/* Desktop */}
+      <div className="hidden grid-cols-[1fr_auto_1fr] items-center gap-8 lg:grid">
+        <div className="flex items-center gap-4">
+          <nav aria-label={t.nav.menu}>
+            <ul className="flex">{pageLinks}</ul>
+          </nav>
           <LangToggle lang={lang} setLang={setLang} />
           <button
             type="button"
             onClick={onPrefs}
             aria-haspopup="dialog"
-            aria-label={t.yourSurf}
-            className={`grid size-11 place-items-center rounded-[8px] border border-line hover:border-mist ${prefsSet ? 'text-accent' : 'text-stone2'}`}
+            className={`flex h-11 w-[9.5rem] shrink-0 items-center gap-2 px-2 text-left hover:text-foam ${prefsSet ? 'text-accent' : 'text-mist'}`}
           >
-            <IconSliders />
+            <IconSliders size={16} className="shrink-0" />
+            <span className="truncate">{t.yourSurf}</span>
           </button>
         </div>
+        <a href="/" onClick={linkClick} className="text-foam" aria-label={t.allSpots}>
+          <Logo />
+        </a>
+        <nav aria-label={t.spots} className="flex justify-end">
+          <ul className="flex gap-5">{spotLinks}</ul>
+        </nav>
       </div>
-      <nav aria-label={t.spots} className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:flex-1 lg:px-0">
-        <ul className="flex min-w-max gap-5 border-b border-line text-sm font-medium lg:gap-7">
-          {SPOT_DESIGN.map((s) => {
-            const on = s.slug === current
-            return (
-              <li key={s.slug}>
-                <a
-                  href={spotPath(s.slug)}
-                  onClick={linkClick}
-                  aria-current={on ? 'page' : undefined}
-                  className={`-mb-px flex min-h-11 items-center border-b-2 ${on ? 'border-accent text-foam' : 'border-transparent text-mist hover:text-foam'}`}
-                >
-                  {s.name}
-                </a>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
-      <div className="hidden items-center gap-2 lg:flex">
-        <LangToggle lang={lang} setLang={setLang} />
-        <button
-          type="button"
-          onClick={onPrefs}
-          aria-haspopup="dialog"
-          className={`flex h-10 items-center gap-2 rounded-[8px] border border-line px-3 text-sm font-medium hover:border-mist ${prefsSet ? 'text-accent' : 'text-stone2'}`}
-        >
-          <IconSliders size={16} /> {t.yourSurf}
-        </button>
-      </div>
+
       {loaded && (
         <ErrorBoundary name="Your surf" fallback={<SectionFailed what="your settings" />}>
           <Suspense fallback={null}>
@@ -155,17 +214,18 @@ export function TopBar({ current }: { current: string | null }) {
   )
 }
 
+/** CA ES EN as plain words; the chosen one underlined. */
 function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
   const [, t] = useLang()
   return (
-    <div className="flex rounded-[8px] border border-line p-0.5 font-mono text-xs" role="group" aria-label={t.language}>
+    <div className="flex items-center gap-0.5 text-xs font-semibold" role="group" aria-label={t.language}>
       {LANGS.map((l) => (
         <button
           key={l}
           type="button"
           aria-pressed={lang === l}
           onClick={() => setLang(l)}
-          className={`h-9 min-w-9 rounded-[6px] px-2 uppercase ${lang === l ? 'bg-foam text-abyss' : 'text-mist hover:text-foam'}`}
+          className={`h-10 w-9 shrink-0 uppercase underline-offset-[6px] ${lang === l ? 'text-foam underline decoration-accent decoration-2' : 'text-mist hover:text-foam'}`}
         >
           {l}
         </button>

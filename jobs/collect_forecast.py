@@ -12,7 +12,7 @@ and writes one row per (spot, fetched_at, valid_at) for valid_at = the fetch hou
 The same requests (with 14 past days, is_day and daily sunrise/sunset added) also make the web
 app's forecast files, so the app never calls Open-Meteo itself (migration 20):
   forecast-files/spots/<id>.json  every field the app uses, 14 days back .. 5 days ahead
-  forecast-files/index.json       all active spots, 72 h back .. 36 h ahead (home screen)
+  forecast-files/index.json       all active spots, 72 h back .. 7 days ahead (home screen)
   spot_sun_times                  sunrise/sunset per local day
 The web app reads the files through web/api/forecast.ts (cached by Vercel's CDN).
 
@@ -51,6 +51,7 @@ import argparse
 import atexit
 from http.client import HTTPException
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -104,6 +105,8 @@ WEATHER_VARS = {
     "temperature_2m": "temperature_2m",                        # deg C
 }
 DAY_VARS = {"is_day": "is_day"}                                # 1 day / 0 night -> boolean
+# Asked for the app's file only (no `forecasts` column): UV index for the sun advice.
+FILE_ONLY_WEATHER_VARS = ("uv_index",)
 BOOL_COLUMNS = {"is_day"}
 SMALLINT_COLUMNS = {c for c in [*WAVE_VARS.values(), *GFS_VARS.values(), "wind_direction"]
                     if c.endswith("direction")}
@@ -112,8 +115,10 @@ INT_COLUMNS = {"precipitation_probability", "weather_code"}
 # Longest lead time stored. 72 h is the longest comparison we need; 96 h covers the
 # 4 days the app shows, so later AI predictions have a forecast for every hour on screen.
 MAX_LEAD_HOURS = 96
-# Days start at 00:00 UTC, so at 23:00 UTC four days would reach only ~73 h ahead.
-FORECAST_DAYS = 5
+# The app shows a week ahead. Days start at 00:00 UTC, so 8 days always reach >= 7 days ahead.
+# Open-Meteo counts days in blocks of 14, so this costs the same as 5. `forecasts` rows still
+# stop at MAX_LEAD_HOURS (training and predictions need no more), only the files carry the week.
+FORECAST_DAYS = 8
 # Past days in the same requests (one call per API, not two): the app's file shows the last 14
 # days (chart, "yesterday" ratings). Only hours from the fetch hour on become `forecasts` rows.
 FILE_PAST_DAYS = 14
@@ -388,7 +393,7 @@ def fetch_marine(spot: dict[str, Any]) -> tuple[dict[str, dict], dict[str, str]]
 
 def fetch_wind(spot: dict[str, Any]) -> tuple[dict[str, dict], dict[str, Any]]:
     """Wind + weather + day/night + daily sun times in one request (same API and model)."""
-    return fetch_om(WEATHER_URL, spot, list(WIND_VARS) + list(WEATHER_VARS) + list(DAY_VARS),
+    return fetch_om(WEATHER_URL, spot, list(WIND_VARS) + list(WEATHER_VARS) + list(DAY_VARS) + list(FILE_ONLY_WEATHER_VARS),
                     DEFAULT_MODEL, FILE_PAST_DAYS, daily="sunrise,sunset")
 
 
@@ -523,11 +528,20 @@ FILE_FIELDS: dict[str, tuple[str, str, int]] = {
     "weatherCode": ("wind", "weather_code", 0),
     "cape": ("wind", "cape", 0),
     "airTemp": ("wind", "temperature_2m", 1),
+    "uvIndex": ("wind", "uv_index", 1),
 }
-# Home screen: wind/rain history for the score (72 h) and enough ahead that a file a few hours
-# old still has "now" + the next 4 hours.
+# Home screen: wind/rain history for the score (72 h) and the week ahead (each row shows the
+# rest of today and the next good window this week).
 INDEX_PAST_H = 72
-INDEX_AHEAD_H = 36
+INDEX_AHEAD_H = 168
+
+
+def save_local(folder: str, path: str, data: Any) -> None:
+    """Write one of the app's files to a local folder (preview with `npm run dev`)."""
+    target = os.path.join(folder, *path.split("/"))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, separators=(",", ":"), allow_nan=False)
 
 
 def rounded(value: Any, decimals: int) -> Any:
@@ -613,6 +627,9 @@ def main() -> int:
                         help="fetch and print, don't write to Supabase")
     parser.add_argument("--show", type=int, default=0, metavar="N",
                         help="print the first N rows of each spot as JSON")
+    parser.add_argument("--save-files", metavar="DIR",
+                        help="also write the app's files to DIR (spots/<id>.json, index.json); works "
+                             "with --dry-run, for previewing them in `npm run dev` (LOCAL_FORECAST_FILES)")
     parser.add_argument("--no-thin", action="store_true",
                         help=f"don't thin runs older than {KEEP_ALL_DAYS} days")
     args, _ = parser.parse_known_args()  # also run from jobs.collect with its flags
@@ -649,6 +666,8 @@ def main() -> int:
             size = len(json.dumps(f, separators=(",", ":")))
             if not args.dry_run:
                 db.put_file(BUCKET_FILES, f"spots/{sid}.json", f)
+            if args.save_files:
+                save_local(args.save_files, f"spots/{sid}.json", f)
             files[sid] = f
             log.ok(JOB, f"[{sid}] {'would publish' if args.dry_run else 'published'} "
                         f"spots/{sid}.json: {f['hours']} hours, {size // 1024} KB")
@@ -705,6 +724,8 @@ def main() -> int:
         size = len(json.dumps(index, separators=(",", ":")))
         if not args.dry_run:
             db.put_file(BUCKET_FILES, "index.json", index)
+        if args.save_files:
+            save_local(args.save_files, "index.json", index)
         log.ok(JOB, f"{'would publish' if args.dry_run else 'published'} index.json: "
                     f"{len(index['spots'])} spots, {size // 1024} KB")
     except Exception as exc:

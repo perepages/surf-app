@@ -31,6 +31,8 @@ export interface SpotListData {
   /** spot id -> (valid_at unix s -> AI prediction). */
   ai: Record<string, Record<number, AiPrediction>>
   crowd: Record<string, { crowd: Crowd | null; count: number }>
+  /** spot id -> AI model summary (from the home answer; missing on older saved copies). */
+  model?: Record<string, HomeModel>
   /** Unix ms when the job asked Open-Meteo (oldest spot in the file). */
   fetchedAt: number
   /** Unix ms when this phone downloaded the file. */
@@ -66,6 +68,37 @@ interface HomeExtras {
   spots?: SpotRow[]
   ai?: AiRow[]
   crowd?: Record<string, { count: number; crowd: Crowd | null }>
+  model?: Record<string, HomeModelRow>
+}
+
+interface HomeModelRow {
+  active: boolean
+  scope: 'spot' | 'general' | null
+  n_ratings: number | null
+  n_spots: number | null
+  compared: number
+  ai_closer: number
+  simple_closer: number
+}
+
+/** Is an AI model in use at a spot, what it learned from, and who was closer lately (14 days). */
+export interface HomeModel {
+  active: boolean
+  scope: 'spot' | 'general' | null
+  nRatings: number | null
+  nSpots: number | null
+  compared: number
+  aiCloser: number
+  simpleCloser: number
+}
+
+function modelFromRows(rows: Record<string, HomeModelRow>): Record<string, HomeModel> {
+  const out: Record<string, HomeModel> = {}
+  for (const [id, m] of Object.entries(rows)) {
+    if (!m || typeof m !== 'object') continue
+    out[id] = { active: !!m.active, scope: m.scope, nRatings: m.n_ratings, nSpots: m.n_spots, compared: m.compared ?? 0, aiCloser: m.ai_closer ?? 0, simpleCloser: m.simple_closer ?? 0 }
+  }
+  return out
 }
 
 async function loadHours(signal: AbortSignal): Promise<{ hours: Record<string, HourConditions[]>; fetchedAt: number; extras: HomeExtras }> {
@@ -112,7 +145,7 @@ async function loadAi(spots: Spot[], signal: AbortSignal): Promise<SpotListData[
         'select=spot_id,valid_at,ai_score,ai_waves,ai_shape',
         `spot_id=in.(${spots.map((s) => encodeURIComponent(s.id)).join(',')})`,
         `valid_at=gte.${iso(now - 2 * 3600)}`,
-        `valid_at=lte.${iso(now + 5 * 3600)}`,
+        `valid_at=lte.${iso(now + 36 * 3600)}`,
         'ai_waves=not.is.null',
       ].join('&'),
       signal,
@@ -253,6 +286,7 @@ export function useSpotList() {
       ai: (aiR.status === 'fulfilled' && aiR.value) || saved?.ai || {},
       crowd: (crowdR.status === 'fulfilled' && crowdR.value) || (saved?.crowdOn === todayKey() ? saved.crowd : {}),
       crowdOn: crowdR.status === 'fulfilled' && crowdR.value ? todayKey() : (saved?.crowdOn ?? todayKey()),
+      model: x.model && typeof x.model === 'object' ? modelFromRows(x.model) : (saved?.model ?? {}),
       fetchedAt,
       checkedAt,
     }

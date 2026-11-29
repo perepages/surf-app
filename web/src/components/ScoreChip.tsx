@@ -6,10 +6,10 @@ import type { ScoreValue } from '../scoring/types'
  * always shown large).
  */
 export const SCORE_CLASS: Record<ScoreValue, string> = {
-  1: 'bg-s1 text-abyss',
-  2: 'bg-s2 text-abyss',
-  3: 'bg-s3 text-abyss',
-  4: 'bg-s4 text-abyss',
+  1: 'bg-s1 text-ink',
+  2: 'bg-s2 text-ink',
+  3: 'bg-s3 text-ink',
+  4: 'bg-s4 text-ink',
   5: 'bg-s5 text-white shadow-[0_0_0_2px_var(--color-epic-soft),0_0_16px_rgba(167,139,250,0.6)]',
 }
 

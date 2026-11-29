@@ -11,7 +11,7 @@
     <!-- How a shared link looks (WhatsApp, Instagram, Telegram, X, iMessage). Values come from
          src/lib/site.ts; the image is made by `npm run share-kit` and must be an absolute URL. -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Vilanova Surf" />
+    <meta property="og:site_name" content="MeridianSwell" />
     <meta property="og:url" content="%SITE_URL%/" />
     <meta property="og:title" content="%SHARE_TITLE%" />
     <meta property="og:description" content="%SHARE_DESCRIPTION%" />
@@ -19,12 +19,12 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Vilanova Surf: a wave and the words: How were the waves today? Rate them and help train a better forecast." />
+    <meta property="og:image:alt" content="A wave and the words: How were the waves today? Rate them and help train a better forecast." />
     <meta property="og:locale" content="en_GB" />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <meta name="theme-color" content="#0d3d4c" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#3f5b63" />
+    <meta name="color-scheme" content="dark light" />
 
     <!-- Installable app (Android/desktop read the manifest; iPhone reads the apple-* tags). -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -33,7 +33,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Surf" />
+    <meta name="apple-mobile-web-app-title" content="MeridianSwell" />
 
     <!-- Display + UI fonts are self-hosted (public/fonts); only the numbers font (IBM Plex Mono) comes from Google Fonts. -->
     <link rel="preload" href="/fonts/big-shoulders-display-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -44,13 +44,29 @@
     <!-- Open the data connections while the JavaScript is still downloading. -->
     <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
 
+    <!-- Spot pages are off-white (index.css data-theme): set it before the first paint. -->
+    <script>
+      if (/^\/(spot\/|rate\/?$)/.test(location.pathname) && !/^#(privacy|about)$/.test(location.hash)) {
+        document.documentElement.dataset.theme = 'light'
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#d9e1e3')
+      }
+    </script>
+
     <!-- Paints before any JavaScript runs, so the screen is never blank. -->
     <style>
       html,
       body {
         margin: 0;
-        background: #0d3d4c;
-        color: #e6f2ee;
+        background: #3f5b63;
+        color: #f2f4f3;
+      }
+      html[data-theme='light'],
+      html[data-theme='light'] body {
+        background: #d9e1e3;
+        color: #263f47;
+      }
+      html[data-theme='light'] .boot {
+        color: #4b6168;
       }
       .boot {
         min-height: 100dvh;
@@ -58,7 +74,7 @@
         align-items: center;
         padding: 0 1rem;
         font: 800 3rem/1 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
-        color: #a9c8cf;
+        color: #c6d3d6;
       }
     </style>
   </head>

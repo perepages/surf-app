@@ -12,11 +12,11 @@ address or the wording there.
 | `qr-rate.svg` / `qr-rate.png` | The QR code alone. |
 | `../public/og.png` | 1200x630 picture shown when someone shares the app's link. |
 
-**Short link:** https://surfwithai.vercel.app/rate opens the app with the rating form already up.
+**Short link:** https://meridianswell.vercel.app/rate opens the app with the rating form already up.
 
 Message to paste (WhatsApp / Instagram bio / Telegram):
 
 > Surfed Vilanova today? Rate the waves in 3 taps and help train a better forecast 🌊
-> https://surfwithai.vercel.app/rate
+> https://meridianswell.vercel.app/rate
 
 Before printing, scan the QR on screen with your phone and check it opens the rating form.

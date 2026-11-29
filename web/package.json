@@ -1,7 +1,7 @@
 {
   "name": "surf-app-web",
   "private": true,
-  "version": "0.7.2",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,8 @@
     "measure": "node scripts/measure-pwa.mjs",
     "share-kit": "node scripts/share-kit.mjs",
     "vapid-keys": "node scripts/vapid-keys.mjs",
-    "physics-parity": "node scripts/physics-parity.mjs"
+    "physics-parity": "node scripts/physics-parity.mjs",
+    "dev:local-files": "vite --mode localfiles"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

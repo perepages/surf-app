@@ -14,23 +14,28 @@
   font-display: swap;
 }
 
-/* The app's palette. Mediterranean teal water,
-   foam text, sand accent; scores say what to do: 1 coral SKIP, 2 sand MAYBE, 3-4 greens GO,
-   5 purple EPIC. The hero photos sit on the sea colour as a grey duotone. */
+/* MeridianSwell palette (designs of 2026-11-29). Two themes on the same tokens:
+   - default = slate blue #3f5b63 (home, about, privacy): off-white text, sand accent;
+   - [data-theme='light'] = pale blue-grey (spot pages): dark blue text.
+   Scores keep their own colours in both: 1 coral SKIP, 2 sand MAYBE, 3-4 greens GO, 5 purple
+   EPIC; text on them is the fixed dark `ink`. `--on-solid` = text on a solid foam/accent
+   button (dark blue on off-white in the dark theme, off-white on dark blue in the light one). */
 :root {
-  --sea: #0d3d4c; /* page */
-  --card: #134b5c;
-  --inner: #072f3f;
-  --line: #1f5e70; /* hairlines */
-  --stone: #e6f2ee; /* text (foam) */
-  --stone-2: #cfe1e5;
-  --muted: #a9c8cf;
-  --accent: #f4c95d; /* sand */
-  --pos: #5fe3c0; /* glass green: good for surf */
-  --neg: #ff7a66; /* coral: bad for surf */
-  --neg-text: #ff9f8f;
+  --sea: #3f5b63; /* page: slate blue */
+  --card: #36515a;
+  --inner: #2f4850;
+  --line: #58747c; /* hairlines */
+  --stone: #f2f4f3; /* text */
+  --stone-2: #dbe4e6;
+  --muted: #c6d3d6;
+  --accent: #f8c672; /* sand */
+  --pos: #92e8cf; /* good for surf */
+  --neg: #ffa08f; /* bad for surf */
+  --neg-text: #ffb3a6;
   --epic: #8b5cf6;
-  --epic-soft: #c4b5fd;
+  --epic-soft: #d2c4fe;
+  --on-solid: #2c434a;
+  --ink: #102a26; /* fixed: text on score colours */
   --s1: #ff7a66;
   --s2: #f4c95d;
   --s3: #3fa79a;
@@ -38,6 +43,24 @@
   --s5: #8b5cf6;
 
   --font-ui: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: dark;
+}
+/* Spot pages: a pale blue-grey (not white, not cream) so the step from the blue home page is soft. */
+:root[data-theme='light'] {
+  --sea: #d9e1e3;
+  --card: #e6ecee;
+  --inner: #ccd5d8;
+  --line: #b9c5c9;
+  --stone: #263f47;
+  --stone-2: #39535b;
+  --muted: #4b6168;
+  --accent: #7d5208;
+  --pos: #11604f;
+  --neg: #a8341d;
+  --neg-text: #9c2f1a;
+  --epic-soft: #5b33b8;
+  --on-solid: #eef2f3;
+  color-scheme: light;
 }
 
 /* Type: the app's own self-hosted pair (condensed sporty display + grotesk UI) + a mono for
@@ -49,12 +72,13 @@
 }
 
 @theme inline {
-  --color-abyss: #031b26;
+  --color-abyss: var(--on-solid);
+  --color-ink: var(--ink);
   --color-deep: var(--inner);
   --color-sea: var(--sea);
   --color-card: var(--card);
   --color-line: var(--line);
-  --color-kelp: #0f5257;
+  --color-kelp: var(--line);
   --color-foam: var(--stone);
   --color-stone2: var(--stone-2);
   --color-mist: var(--muted);
@@ -71,10 +95,6 @@
   --color-s3: var(--s3);
   --color-s4: var(--s4);
   --color-s5: var(--s5);
-}
-
-:root {
-  color-scheme: dark;
 }
 
 /* The display face has one weight: never fake a bold. */
