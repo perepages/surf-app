@@ -1,18 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Full-bleed square: safe as a maskable icon (artwork stays inside the central 80%). -->
-  <rect width="512" height="512" fill="#031b26"/>
-  <!-- back swell -->
-  <path d="M0 318 C110 296 170 300 230 322 C290 344 350 344 512 290 L512 420 L0 420 Z" fill="#0f5257"/>
-  <!-- breaking wave with a curl -->
-  <path d="M0 372
-           C140 372 182 330 200 268
-           C222 192 292 140 364 152
-           C424 162 456 214 436 262
-           C422 296 378 302 360 276
-           C346 256 360 230 384 234
-           C372 212 334 208 308 234
-           C272 270 280 352 360 370
-           L512 370 L512 420 L0 420 Z" fill="#5fe3c0"/>
-  <!-- water body -->
-  <rect x="0" y="410" width="512" height="102" fill="#0c4150"/>
+  <!-- MeridianSwell app icon (option C, "swell M"): the M's middle is one rolling swell, the
+       sand dot a position marker. Full-bleed square, artwork inside the central 80% so it is
+       safe as a maskable icon (Android crops to circles/squircles). -->
+  <rect width="512" height="512" fill="#3f5b63"/>
+  <g transform="translate(256 262) scale(0.84) translate(-256 -256)">
+    <path d="M120 384V160 C184 160 208 336 256 336 C304 336 328 160 392 160V384"
+          fill="none" stroke="#f2f4f3" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="392" cy="96" r="37" fill="#f8c672"/>
+  </g>
 </svg>

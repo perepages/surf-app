@@ -1369,6 +1369,14 @@ Money
     capped at 2.6 m), under the size range.
   - Why this score on phones: the three picture cards stack, picture left, text right (words no
     longer overflow). Checked at 390 + 1280 px, no sideways scroll; `tsc`, lint, build pass.
+- [x] Step 55 (2026-11-29, **released as app 0.8.2**): new app + browser-tab icon only (my choice: option C "swell M" of 5
+  drawn; the logo inside the pages stays the MERIDIANSWELL wordmark). The M's middle is one
+  rolling swell, a sand dot over its right leg; off-white on slate blue #3f5b63.
+  `web/public/icons/icon.svg` (full-bleed, artwork scaled 0.84 into the maskable safe zone),
+  `icon-512.png`, `icon-192.png`, `apple-touch-icon.png` (180) rendered from it with headless
+  Chrome; `web/public/favicon.svg` (rounded tile, thicker strokes; checked legible at 16 px).
+  Installed apps pick up the new icon when the phone refreshes the app's manifest (Android does
+  it on its own after a while; iPhone needs the app re-added to the Home Screen).
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on
