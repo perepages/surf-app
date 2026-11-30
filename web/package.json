@@ -16,7 +16,8 @@
     "dev:local-files": "vite --mode localfiles",
     "csp:update": "node scripts/csp.mjs --update",
     "csp:check": "node scripts/csp.mjs",
-    "csp:smoke": "node scripts/csp-smoke.mjs"
+    "csp:smoke": "node scripts/csp-smoke.mjs",
+    "admin-link": "node scripts/admin-link.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

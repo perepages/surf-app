@@ -77,9 +77,22 @@ export async function sendLink(email: string): Promise<void> {
  */
 export function takeSessionFromUrl(): { session: Session | null; error: string | null } {
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  if (!hash.has('access_token') && !hash.has('error')) return { session: read(), error: null }
+  const query = new URLSearchParams(window.location.search)
+  // Supabase reports a bad link in the hash, or in the query on some error paths.
+  const failed = hash.has('error') ? hash : query.has('error') ? query : null
+  if (!hash.has('access_token') && !failed) return { session: read(), error: null }
   window.history.replaceState(null, '', window.location.pathname)
-  if (hash.has('error')) return { session: null, error: hash.get('error_description') ?? hash.get('error') }
+  if (failed) {
+    const code = failed.get('error_code') ?? ''
+    if (code === 'otp_expired' || failed.get('error') === 'access_denied')
+      return {
+        session: null,
+        error:
+          'That sign-in link was already used or has expired (links work once, for 1 hour; some email ' +
+          'apps open links to scan them). Ask for a new one.',
+      }
+    return { session: null, error: failed.get('error_description') ?? failed.get('error') }
+  }
   const accessToken = hash.get('access_token') ?? ''
   const session: Session = {
     accessToken,
@@ -125,7 +138,14 @@ export async function adminRpc<T>(fn: string, args: Record<string, unknown> = {}
     const text = await res.text()
     if (res.status === 401) {
       write(null)
-      throw new SignedOut('Your session ended: sign in again')
+      const why = (() => {
+        try {
+          return (JSON.parse(text) as { message?: string }).message
+        } catch {
+          return undefined
+        }
+      })()
+      throw new SignedOut(`Your session ended: sign in again${why ? ` (${why})` : ''}`)
     }
     if (!res.ok) {
       const msg = (() => {

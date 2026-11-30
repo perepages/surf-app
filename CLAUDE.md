@@ -1419,8 +1419,42 @@ Money
     SHAs, `persist-credentials: false`. New `ci.yml` on every PR: Python tests, lint + build +
     parity + CSP smoke, `npm audit --audit-level=high`, pip-audit (+ gate: only high/critical
     block, `.github/scripts/pip_audit_gate.py`), gitleaks 8.30.1 (checksum-verified, whole history).
-  - Not done: live tests of migrations 25/26 (need applying), branch protection + GitHub
-    security settings (manual), Supabase sign-ups still on until step 2.4 of the guide.
+  - **Released 2026-11-29 as app 0.9.0** (`main` = 1d809ae, incl. `docs/SECURITY.md`).
+    Migration 25 applied and tested live (38 anon checks; one signed test rating stored with
+    HTML stripped, replay refused, then deleted). Admin account + `admins` row made, sign-ups off,
+    Turnstile widget + Vercel vars set; live headers, forecast API, real site key, fake-token
+    rejection checked.
+  - **Paused here (my choice):** /admin sign-in not working yet: the email link came back to the
+    sign-in form (cause unknown), then Supabase's built-in email limit (~2/hour) was hit.
+    `web/scripts/admin-link.mjs` (`npm --prefix web run admin-link`, opens a sign-in link
+    without email) is written but uncommitted and never run. A real rating came through the live
+    form (id 78, 19:06 UTC, app 0.9.0). **Migration 26 applied 2026-11-29** and tested live: the
+    public key can't insert, read or update `ratings` at all (even a valid row: 401); a signed
+    `submit_rating` still saves (test row 79 deleted); site answers 200.
+    `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_URL` / `ADMIN_PASSWORD` **removed from Vercel**
+    2026-11-29 + redeployed; checked after: pages 200, forecast home + spot with all extras,
+    unknown spot 404, /api/rate configured (fake token refused by Cloudflare), 7 security
+    headers. Optional: rotate the Supabase secret key (it used to sit in Vercel).
+    **GitHub settings done 2026-11-29** (checked via the public API): ruleset on `main` = no
+    deletion, no force push, pull request required (0 approvals), required checks `Python tests`,
+    `Web lint, build, CSP`, `npm audit (high/critical)`, `pip-audit (high/critical)`,
+    `gitleaks (whole history)` (all green on 1d809ae); CodeQL default setup running on pushes to
+    main; secret scanning + push protection, Dependabot alerts + security updates and read-only
+    workflow token set by me (not visible from outside). **Releases now go through a pull request**
+    (push the branch, open a PR, wait for the 5 checks, merge); direct pushes to `main` are refused.
+    9 Dependabot PRs open: #2 (Pillow 13) is already done; don't merge #8 (numpy 2.x breaks the
+    pinned scikit-learn). Was: GitHub settings
+    (branch protection + required checks, secret scanning, CodeQL).
+- [x] /admin sign-in fix (2026-11-30, committed on `demo/new-design`, **not released**): Supabase's
+  side checked live (generated link -> `/admin#access_token…`, `admin_summary` + `admin_usage`
+  200 with that token, session signed out after). Likely cause of the 29 Nov loop: the service
+  worker serves the previously installed shell first, so the first open after 0.9.0 showed the
+  old 0.8.x password page, which ignores the token. `sw.template.js` now leaves `/admin` to the
+  network; `adminAuth.ts` says when a link was already used/expired (`otp_expired`, also read
+  from the query) and shows Supabase's reason on a 401. `web/scripts/admin-link.mjs` committed
+  (`npm --prefix web run admin-link`: one-time sign-in link opened in the default browser, no
+  email, never printed). Tested in the dev app with fake tokens; a real sign-in in a browser is
+  not confirmed yet.
 - [ ] Review of steps 40-55 (2026-11-29, partly done; usage limit reached mid-review):
   no keys, passwords or `.env` in any commit on any branch or in `web/dist` (checked by value
   and pattern; only `.env.example` with placeholders is tracked). Fixed (committed, **not
