@@ -1102,8 +1102,8 @@ Money
   cadence, nothing extra). Supabase-started and button runs always do the work.
   Dispatched runs don't stop after 60 days without commits. App: "Next update" = next 3-hourly
   slot + 22 min (`nextPublish` in `SpotScreen.tsx`); "not updated" banner after 4 h. Surf alerts
-  and cam snapshots now also run at least every 3 h. Not done: the nightly train is still on
-  GitHub's schedule (~10 h late; one more `cron.schedule` line would fix it). Token expiry: note
+  and cam snapshots now also run at least every 3 h. (The nightly train got the same treatment
+  in migration 27, 2026-11-30.) Token expiry: note
   the date when created; an expired token = runs only from GitHub's schedule again (no alert).
   **Set up 2026-11-26 (step by step with me):** fine-grained token "surf-app scheduler" (only
   surf-app, Actions read+write) saved in Vault as `github_actions_token`; migrations 20, 21, 22
@@ -1453,8 +1453,16 @@ Money
   network; `adminAuth.ts` says when a link was already used/expired (`otp_expired`, also read
   from the query) and shows Supabase's reason on a 401. `web/scripts/admin-link.mjs` committed
   (`npm --prefix web run admin-link`: one-time sign-in link opened in the default browser, no
-  email, never printed). Tested in the dev app with fake tokens; a real sign-in in a browser is
-  not confirmed yet.
+  email, never printed). Tested in the dev app with fake tokens; **real sign-in on the live site
+  with `admin-link` confirmed by me 2026-11-30**.
+- [ ] Nightly train started by Supabase (2026-11-30, not committed, not released): migration
+  `...0027_dispatch_train` (**not applied yet**; uses the same Vault token as migration 22,
+  nothing new to create) adds `dispatch_train()` + pg_cron job `dispatch-train` at
+  `23 3 * * *` UTC. `train.yml`: GitHub's own 03:23 schedule is now a backup; its first step
+  (schedule only, `actions: read`, `gh run list`) sets `SKIP` when a `workflow_dispatch` run of
+  train.yml succeeded in the last 20 h, and every later step checks `env.SKIP`. Skip maths
+  tested locally; the `gh` call runs only on GitHub. Until the workflow change is on `main`,
+  the late GitHub run trains a second time each day (harmless: it activates only a better model).
 - [ ] Review of steps 40-55 (2026-11-29, partly done; usage limit reached mid-review):
   no keys, passwords or `.env` in any commit on any branch or in `web/dist` (checked by value
   and pattern; only `.env.example` with placeholders is tracked). Fixed (committed, **not

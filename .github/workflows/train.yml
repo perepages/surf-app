@@ -24,11 +24,15 @@ on:
         default: false
   # Cron is in UTC; an off-the-hour minute avoids GitHub's busiest slot, when scheduled runs
   # are often delayed or dropped. Schedules run only on the default branch (main).
+  # Supabase starts this workflow at 03:23 UTC (pg_cron + workflow_dispatch, migration 27),
+  # because GitHub runs its own schedule ~10 h late. This schedule is the backup: it does the
+  # work only if no started run succeeded in the last 20 h (e.g. the GitHub token expired).
   schedule:
     - cron: "23 3 * * *" # 03:23 UTC every night (04:23 / 05:23 in Spain)
 
 permissions:
   contents: read # the job only needs to read the code
+  actions: read # the backup schedule looks at this workflow's earlier runs
 
 concurrency:
   group: train # never run two at once; a new run waits for the old one
@@ -47,16 +51,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Only GitHub's own (backup) schedule: skip when a run started by Supabase or the button
+      # already succeeded in the last 20 h. Started runs always do the work.
+      - name: Skip if tonight's run already happened
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow train.yml --event workflow_dispatch                  --status success --limit 1 --json createdAt --jq '.[0].createdAt // ""') || {
+            echo "::warning title=Run list unavailable::Could not read earlier runs; training anyway"
+            last=""
+          }
+          if [ -n "$last" ] && [ $(( $(date -u +%s) - $(date -u -d "$last" +%s) )) -lt 72000 ]; then
+            echo "A started run ($last UTC) already succeeded: nothing to do."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          else
+            echo "No started run succeeded in the last 20 h (last: ${last:-none}): this run does the work."
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ env.SKIP != 'true' }}
         with:
           persist-credentials: false # no git token left on disk for later steps
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ env.SKIP != 'true' }}
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: jobs/requirements.txt
 
       - name: Check secrets and options
+        if: ${{ env.SKIP != 'true' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -78,8 +103,10 @@ jobs:
           echo "Train flags:${TRAIN_FLAGS:- (none)}"
 
       - run: pip install -r jobs/requirements.txt
+        if: ${{ env.SKIP != 'true' }}
 
       - name: Train per spot + general model (activate only if better)
+        if: ${{ env.SKIP != 'true' }}
         timeout-minutes: 20
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -89,7 +116,7 @@ jobs:
       # Right away, so a newly activated model shows without waiting for the next hourly run.
       # Runs even if training failed (then it uses whatever model is active).
       - name: Predictions for the next 3 days
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 10
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -99,7 +126,7 @@ jobs:
       # Free-plan check: turns red (GitHub emails you) when the database, file storage or
       # Open-Meteo calls pass 80% of the free limit. Details in /admin (jobs/usage_check.py).
       - name: Free-plan limits (80% alert)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.SKIP != 'true' }}
         timeout-minutes: 5
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
