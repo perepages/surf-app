@@ -15,9 +15,8 @@ import { buildChartRows } from '../lib/chartData'
 import { CHART_DAYS } from '../lib/reports'
 import { compass } from '../lib/geo'
 import { windRelation } from '../lib/geo'
-import { readLastGood } from '../lib/lastGood'
 import { linkClick, spotPath } from '../lib/route'
-import { currentHour, type SpotListData } from '../lib/spotList'
+import { currentHour, readSavedSpotList } from '../lib/spotList'
 import type { ModelInfo } from '../lib/modelInfo'
 import type { ForecastDay, HourConditions } from '../lib/forecast'
 import { usePrefs } from '../lib/prefs'
@@ -63,7 +62,7 @@ const daylight = (day: ForecastDay) => {
  * download; only when that copy is under 3 h old and it's daylight here). Null otherwise.
  */
 function betterNearby(spotId: string, thisValue: number, now: number, prefs: Parameters<typeof resolveScore>[4]) {
-  const saved = readLastGood<SpotListData>('spot-list:v3')
+  const saved = readSavedSpotList()
   if (!saved || Date.now() - (saved.checkedAt ?? saved.fetchedAt) > 3 * 3600 * 1000) return null
   let best: { slug: string; name: string; v: number; word: number } | null = null
   for (const sp of saved.spots) {
