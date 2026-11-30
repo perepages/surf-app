@@ -5,7 +5,7 @@
 // The full 18-day forecast is only loaded when a spot is opened.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { decodeHours, getForecastFile, type FilePart, type HourConditions } from './forecast'
+import { decodeHours, getForecastFile, packHours, type FilePart, type HourConditions, type PackedHours } from './forecast'
 import { CACHE_TTL_MS, OLD_AFTER_MS, SPOT_LIST_URL } from './forecastRequest'
 import { readLastGood, writeLastGood } from './lastGood'
 import type { AiPrediction } from './predictions'
@@ -46,7 +46,27 @@ export type SpotListState =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: SpotListData; stale: boolean; refreshing: boolean }
 
-const SAVED_KEY = 'spot-list:v3'
+const SAVED_KEY = 'spot-list:v4' // v4: hours saved as columns (v3 was ~1 MB for 5 spots)
+
+/** The home list's last copy saved on this phone (null if none). */
+export function readSavedSpotList(): SpotListData | null {
+  const s = readLastGood<Omit<SpotListData, 'hours'> & { hours: Record<string, PackedHours> }>(SAVED_KEY)
+  if (!s?.hours) return null
+  try {
+    return { ...s, hours: Object.fromEntries(Object.entries(s.hours).map(([id, p]) => [id, decodeHours(p)])) }
+  } catch {
+    return null
+  }
+}
+
+function writeSavedSpotList(d: SpotListData): void {
+  writeLastGood(SAVED_KEY, { ...d, hours: Object.fromEntries(Object.entries(d.hours).map(([id, h]) => [id, packHours(h)])) })
+  try {
+    localStorage.removeItem('surf:last:spot-list:v3') // the old, bigger copy
+  } catch {
+    /* storage blocked */
+  }
+}
 const CHECK_EVERY_MS = 5 * 60 * 1000
 const todayKey = () => new Date().toDateString()
 
@@ -203,7 +223,7 @@ const fresh = (d: SpotListData) => Date.now() - (d.checkedAt ?? d.fetchedAt) < C
 const isOld = (d: SpotListData) => Date.now() - d.fetchedAt > OLD_AFTER_MS
 
 function savedState(): SpotListState {
-  const saved = readLastGood<SpotListData>(SAVED_KEY)
+  const saved = readSavedSpotList()
   if (!saved) return { status: 'loading' }
   const ok = fresh(saved)
   return { status: 'ready', data: saved, stale: !ok || isOld(saved), refreshing: !ok }
@@ -223,7 +243,7 @@ export function useSpotList() {
     const ac = new AbortController()
     controller.current = ac
     const { signal } = ac
-    const saved = readLastGood<SpotListData>(SAVED_KEY)
+    const saved = readSavedSpotList()
     const known = saved?.spots ?? readLastGood<Spot[]>('spots:list') ?? Object.values(FALLBACK_SPOTS)
 
     // Downloaded less than 15 min ago (and covers now): nothing to fetch.
@@ -290,7 +310,7 @@ export function useSpotList() {
       fetchedAt,
       checkedAt,
     }
-    writeLastGood(SAVED_KEY, data)
+    writeSavedSpotList(data)
     setState({ status: 'ready', data, stale: !fresh(data) || isOld(data), refreshing: false })
   }, [])
 
@@ -305,7 +325,7 @@ export function useSpotList() {
   useEffect(() => {
     const check = () => {
       if (document.visibilityState !== 'visible') return
-      const saved = readLastGood<SpotListData>(SAVED_KEY)
+      const saved = readSavedSpotList()
       if (!saved || !fresh(saved)) void load()
     }
     const onOnline = () => void load()

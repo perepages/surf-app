@@ -10,7 +10,7 @@ import type { Spot } from './spot'
 import { CACHE_TTL_MS, FETCHED_AT_KEY, FILE_VERSION, OLD_AFTER_MS, forecastUrl } from './forecastRequest'
 import { FORECAST_TIMEOUT_MS, untilAbort, withTimeout } from './http'
 
-const CACHE_VERSION = 6 // bump when the cached shape or request changes
+const CACHE_VERSION = 7 // bump when the cached shape or request changes (7: hours saved as columns)
 /** Spots whose full forecast stays saved on the phone (opens offline). */
 const MAX_SAVED_SPOTS = 6
 /** Today + the next 7 days (the job's files reach >= 7 days ahead since 2026-11-29). */
@@ -97,17 +97,37 @@ const NUMBER_FIELDS = [
   'seaTemp', 'precipitation', 'precipProb', 'weatherCode', 'cape', 'airTemp', 'uvIndex',
 ] as const
 
+/** Hours as columns of numbers: the file's layout, also how copies are saved on the phone. */
+export type PackedHours = Pick<FilePart, 'start' | 'hours' | 'hourly'>
+
 /** The file's columns -> one HourConditions per hour. */
-export function decodeHours(part: FilePart): HourConditions[] {
+export function decodeHours(part: PackedHours): HourConditions[] {
   const out: HourConditions[] = []
   for (let i = 0; i < part.hours; i++) {
-    const h = { time: part.start + i * 3600 } as HourConditions
+    const h = { time: part.hourly.time?.[i] ?? part.start + i * 3600 } as HourConditions
     for (const k of NUMBER_FIELDS) h[k] = part.hourly[k]?.[i] ?? null
     const day = part.hourly.isDay?.[i]
     h.isDay = day == null ? true : day === 1
     out.push(h)
   }
   return out
+}
+
+/**
+ * HourConditions[] -> columns (the reverse of decodeHours), for saving on the phone: repeating
+ * every field name for every hour made the saved copies ~5x bigger (3.5 MB for 5 spots, close
+ * to Safari's 5 MB). Columns with no value at all are left out (they decode as null).
+ */
+export function packHours(hours: HourConditions[]): PackedHours {
+  const hourly: Record<string, Column> = {
+    time: hours.map((h) => h.time),
+    isDay: hours.map((h) => (h.isDay ? 1 : 0)),
+  }
+  for (const k of NUMBER_FIELDS) {
+    const col = hours.map((h) => h[k] ?? null)
+    if (col.some((v) => v != null)) hourly[k] = col
+  }
+  return { start: hours[0]?.time ?? 0, hours: hours.length, hourly }
 }
 
 declare global {
@@ -187,10 +207,36 @@ async function fetchFromServer(spotId: string, signal?: AbortSignal): Promise<{ 
 
 const cacheKey = (spot: Spot) => `surf:forecast:v${CACHE_VERSION}:${spot.id}:${spot.lat},${spot.lon}`
 
+/** How a forecast is saved: the days without their hours + every hour as columns. */
+interface SavedForecast extends Omit<Forecast, 'days'> {
+  days: (Omit<ForecastDay, 'hours'> & { n: number })[]
+  packed: PackedHours
+}
+
+function pack(f: Forecast): SavedForecast {
+  return {
+    ...f,
+    days: f.days.map(({ hours, ...day }) => ({ ...day, n: hours.length })),
+    packed: packHours(f.days.flatMap((d) => d.hours)),
+  }
+}
+
+function unpack(s: SavedForecast): Forecast {
+  const { packed, days: savedDays, ...rest } = s
+  const hours = decodeHours(packed)
+  let i = 0
+  const days = savedDays.map(({ n, ...day }) => {
+    const out = { ...day, hours: hours.slice(i, i + n) }
+    i += n
+    return out
+  })
+  return { ...rest, days }
+}
+
 function readCache(spot: Spot): Forecast | null {
   try {
     const raw = localStorage.getItem(cacheKey(spot))
-    return raw ? (JSON.parse(raw) as Forecast) : null
+    return raw ? unpack(JSON.parse(raw) as SavedForecast) : null
   } catch {
     return null
   }
@@ -205,7 +251,7 @@ function writeCache(spot: Spot, f: Forecast) {
       if (!k.startsWith('surf:forecast:') || k === cacheKey(spot)) continue
       if (!k.startsWith(current) || k.startsWith(`${current}${spot.id}:`)) localStorage.removeItem(k)
     }
-    // At most MAX_SAVED_SPOTS forecasts (each is tens of KB): a full storage would also stop
+    // At most MAX_SAVED_SPOTS forecasts (~100 KB each): a full storage would also stop
     // the device id and the rating limit from being saved. Oldest fetch goes first.
     const saved = Object.keys(localStorage).filter((k) => k.startsWith(current) && k !== cacheKey(spot))
     if (saved.length >= MAX_SAVED_SPOTS) {
@@ -213,7 +259,7 @@ function writeCache(spot: Spot, f: Forecast) {
       saved.sort((a, b) => age(a) - age(b))
       for (const k of saved.slice(0, saved.length - MAX_SAVED_SPOTS + 1)) localStorage.removeItem(k)
     }
-    localStorage.setItem(cacheKey(spot), JSON.stringify(f))
+    localStorage.setItem(cacheKey(spot), JSON.stringify(pack(f)))
     // Small companion key: lets index.html decide whether to prefetch without parsing the forecast.
     localStorage.setItem(`${FETCHED_AT_KEY}:${spot.id}`, String(f.checkedAt ?? f.fetchedAt))
     localStorage.removeItem(FETCHED_AT_KEY) // the single-spot key used up to 0.3.0

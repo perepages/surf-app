@@ -53,7 +53,10 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return // data APIs: straight to the network
-  if (url.pathname.startsWith('/api/')) return // our own server functions (admin): never cached
+  if (url.pathname.startsWith('/api/')) return // our own server functions: never cached
+  // /admin always comes from the network: it needs it anyway, and a cached page from the
+  // previous version (e.g. the old password form) would ignore a sign-in link's token.
+  if (/^\/admin\/?$/.test(url.pathname)) return
 
   // Opening the app: serve this version's cached shell at once (works offline). A new deploy
   // installs a new worker in the background and is used from the next start.

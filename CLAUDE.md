@@ -1102,8 +1102,8 @@ Money
   cadence, nothing extra). Supabase-started and button runs always do the work.
   Dispatched runs don't stop after 60 days without commits. App: "Next update" = next 3-hourly
   slot + 22 min (`nextPublish` in `SpotScreen.tsx`); "not updated" banner after 4 h. Surf alerts
-  and cam snapshots now also run at least every 3 h. Not done: the nightly train is still on
-  GitHub's schedule (~10 h late; one more `cron.schedule` line would fix it). Token expiry: note
+  and cam snapshots now also run at least every 3 h. (The nightly train got the same treatment
+  in migration 27, 2026-11-30.) Token expiry: note
   the date when created; an expired token = runs only from GitHub's schedule again (no alert).
   **Set up 2026-11-26 (step by step with me):** fine-grained token "surf-app scheduler" (only
   surf-app, Actions read+write) saved in Vault as `github_actions_token`; migrations 20, 21, 22
@@ -1390,7 +1390,7 @@ Money
   admin password, no CSP/Permissions-Policy, no Turnstile, individual comments public, secrets
   at workflow level, `main` unprotected, no CI security checks. Real gitleaks / pip-audit
   binaries not run (equivalent scan + OSV database instead).
-- [ ] Security fixes (2026-11-29, app 0.9.0, **not committed, not released**; manual steps in
+- [x] Security fixes (2026-11-29, app 0.9.0, released + manual steps done; steps in
   `docs/SECURITY-SETUP.md`, in order: migration 25 → Auth account + Turnstile + Vercel env →
   release → migration 26 → remove old Vercel secrets → GitHub settings):
   - Cam images: Pillow 13.0.0; only real JPEG/PNG/WebP (`images.sniff` + `formats=`), max
@@ -1419,8 +1419,48 @@ Money
     SHAs, `persist-credentials: false`. New `ci.yml` on every PR: Python tests, lint + build +
     parity + CSP smoke, `npm audit --audit-level=high`, pip-audit (+ gate: only high/critical
     block, `.github/scripts/pip_audit_gate.py`), gitleaks 8.30.1 (checksum-verified, whole history).
-  - Not done: live tests of migrations 25/26 (need applying), branch protection + GitHub
-    security settings (manual), Supabase sign-ups still on until step 2.4 of the guide.
+  - **Released 2026-11-29 as app 0.9.0** (`main` = 1d809ae, incl. `docs/SECURITY.md`).
+    Migration 25 applied and tested live (38 anon checks; one signed test rating stored with
+    HTML stripped, replay refused, then deleted). Admin account + `admins` row made, sign-ups off,
+    Turnstile widget + Vercel vars set; live headers, forecast API, real site key, fake-token
+    rejection checked.
+  - /admin sign-in looped back to the form on 29 Nov: fixed 2026-11-30 (entry below). A real
+    rating came through the live
+    form (id 78, 19:06 UTC, app 0.9.0). **Migration 26 applied 2026-11-29** and tested live: the
+    public key can't insert, read or update `ratings` at all (even a valid row: 401); a signed
+    `submit_rating` still saves (test row 79 deleted); site answers 200.
+    `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_URL` / `ADMIN_PASSWORD` **removed from Vercel**
+    2026-11-29 + redeployed; checked after: pages 200, forecast home + spot with all extras,
+    unknown spot 404, /api/rate configured (fake token refused by Cloudflare), 7 security
+    headers. Optional: rotate the Supabase secret key (it used to sit in Vercel).
+    **GitHub settings done 2026-11-29** (checked via the public API): ruleset on `main` = no
+    deletion, no force push, pull request required (0 approvals), required checks `Python tests`,
+    `Web lint, build, CSP`, `npm audit (high/critical)`, `pip-audit (high/critical)`,
+    `gitleaks (whole history)` (all green on 1d809ae); CodeQL default setup running on pushes to
+    main; secret scanning + push protection, Dependabot alerts + security updates and read-only
+    workflow token set by me (not visible from outside). **Releases now go through a pull request**
+    (push the branch, open a PR, wait for the 5 checks, merge); direct pushes to `main` are refused.
+    9 Dependabot PRs open: #2 (Pillow 13) is already done; don't merge #8 (numpy 2.x breaks the
+    pinned scikit-learn). Was: GitHub settings
+    (branch protection + required checks, secret scanning, CodeQL).
+- [x] /admin sign-in fix (2026-11-30, released in 0.10.1): Supabase's
+  side checked live (generated link -> `/admin#access_token…`, `admin_summary` + `admin_usage`
+  200 with that token, session signed out after). Likely cause of the 29 Nov loop: the service
+  worker serves the previously installed shell first, so the first open after 0.9.0 showed the
+  old 0.8.x password page, which ignores the token. `sw.template.js` now leaves `/admin` to the
+  network; `adminAuth.ts` says when a link was already used/expired (`otp_expired`, also read
+  from the query) and shows Supabase's reason on a 401. `web/scripts/admin-link.mjs` committed
+  (`npm --prefix web run admin-link`: one-time sign-in link opened in the default browser, no
+  email, never printed). Tested in the dev app with fake tokens; **real sign-in on the live site
+  with `admin-link` confirmed by me 2026-11-30**.
+- [x] Nightly train started by Supabase (2026-11-30, released in 0.10.1): migration
+  `...0027_dispatch_train` (applied 2026-11-30 by me; checked: `dispatch_train` exists, public key 401; uses the same Vault token as migration 22,
+  nothing new to create) adds `dispatch_train()` + pg_cron job `dispatch-train` at
+  `23 3 * * *` UTC. `train.yml`: GitHub's own 03:23 schedule is now a backup; its first step
+  (schedule only, `actions: read`, `gh run list`) sets `SKIP` when a `workflow_dispatch` run of
+  train.yml succeeded in the last 20 h, and every later step checks `env.SKIP`. Skip maths
+  tested locally; the `gh` call runs only on GitHub. Until the workflow change is on `main`,
+  the late GitHub run trains a second time each day (harmless: it activates only a better model).
 - [ ] Review of steps 40-55 (2026-11-29, partly done; usage limit reached mid-review):
   no keys, passwords or `.env` in any commit on any branch or in `web/dist` (checked by value
   and pattern; only `.env.example` with placeholders is tracked). Fixed (committed, **not
@@ -1433,15 +1473,24 @@ Money
     (MeridianSwell, blue palette) and re-run: `og.png`, poster, share images and QR now go to
     `https://meridianswell.vercel.app/rate` (checked visually; scan the QR with a phone before
     printing).
-  Still to check (not done): the first unattended run on the 8-day code (at 14:46 UTC live
-  files were still from the 12:07 run; expect ~528 h per spot file, `uvIndex` filled, home
-  file 168 h ahead after the 15:07 run); home page recomputes ~1200 scores per minute (measure);
-  localStorage size with 8-day forecasts (6 spots + home list, maybe ~2.6 MB); top bar at
-  320 px; Safari < 16.4 lacks `color-mix`; Open-Meteo weighted calls ~15% higher (22 days).
+  Checked 2026-11-30: the 8-day files are live (528 h per spot file, `uvIndex` filled for every
+  hour, 06:08 UTC run). Phone storage with 8-day forecasts measured at **3.5 MB** for 5 spots +
+  home list (home copy 1.1 MB, each spot 0.48 MB; Safari's limit is ~5 MB): fixed, see
+  "Saved data as columns" below.
+  Still to check: home page recomputes ~1200 scores per minute (measure); top bar at 320 px;
+  Safari < 16.4 lacks `color-mix`; Open-Meteo weighted calls ~15% higher (22 days).
   Known, not fixed: GitHub secret `VAPID_SUBJECT` still says isitworthsurf (works);
   `surfwithai.vercel.app` answers 404; chart, privacy page, physics reasons/warnings and push
   errors are English only; phone hero details exist twice in the page (one hidden); the
   phone spots menu doesn't move focus into the list; `designs/` not committed (local only).
+- [x] Saved data as columns (2026-11-30, released in 0.10.1): the phone's saved
+  forecasts repeated all 24 field names for every hour. `lib/forecast.ts` `packHours` (reverse of
+  `decodeHours`, the file's own column layout; all-empty columns left out) + `pack`/`unpack`
+  for the saved forecast (cache v7); `lib/spotList.ts` `readSavedSpotList` / `writeSavedSpotList`
+  (`spot-list:v4`; removes the old v3 copy; `SpotScreen`'s "Better right now" uses the reader).
+  Measured in the dev app, 5 spots + home: 3.5 MB -> **0.8 MB** (home 242 KB, spot ~110 KB);
+  old v6/v3 copies removed; a saved forecast reads back identical to a fresh download (528 h,
+  all fields) and the home list decodes 241 h per spot. `tsc`, lint pass.
 - [x] Step 56 (2026-11-29, released as app 0.10.0): the three-tier layout from the mockup
   (https://claude.ai/artifact/KaRKBbFDieKALgTxF7YEAL, chosen by me). Look unchanged (fonts,
   colours, top bar, both heroes); only where the data sits moved.
@@ -1476,8 +1525,8 @@ Money
 - Castelldefels YouTube live stream (Escola Garbí sailing school, "17 Nudos" channel,
   `oe5GPi_C7Go`, 1280x720, live): fine to embed with YouTube's player (youtube-nocookie) in the
   app; grabbing frames would break YouTube's terms. Not built yet.
-- [ ] Before printing posters: pick the main address (see open items) and fill `CONTACT` in
-  `PrivacyPage.tsx`.
+- [ ] Before printing posters: fill `CONTACT` in `PrivacyPage.tsx` and scan the QR with a phone
+  (the main address is `meridianswell.vercel.app` since 0.8.0; share kit re-run for it).
 - [x] Step 23 (2026-11-22): laptop footprint check (nothing deleted).
   - No scheduled task, Startup entry or Run key for the old `run_all.py` (it was never
     scheduled). Found 3 forgotten local dev servers (`npm --prefix web run dev`, started 21 Nov
@@ -1503,10 +1552,8 @@ Money
     y/N before deleting; `-DryRun` only lists; `-GlobalCaches` adds the pip + npm caches. Never
     touches code, `.env`, `my_old_data`, `web/share-kit`, `.git`. Tested: dry run and "n" delete
     nothing.
-- [ ] Not yet in line with the Principles (added 2026-11-23), nothing changed yet:
-  - "Surfers today" shows the **last 5 comments one by one** with their score and time, and the
-    average from the first report (`spot_reports_today`, `TodayReports.tsx`): should be a median,
-    hidden below 3 reports, with no individual ratings or comments.
+- [ ] Not yet in line with the Principles (added 2026-11-23; updated 2026-11-30):
+  - Done in 0.9.0: public reports are a median, only from 3 reports, no individual comments.
   - No trust score per device and no weighting of ratings by agreement with buoy/wind
     (`train.py` weights only by source / `near_beach`).
   - No private ratings (every community rating feeds the public summaries).
@@ -1514,21 +1561,13 @@ Money
   - No surf etiquette / local rules section on spot pages.
   - No crowd forecast by hour yet (the list only shows today's reported crowd).
   - Surf alerts are already personal and opt-in; the 5 spots are all well-known public spots.
-- [ ] Open items:
-  - **Pick the main address**: `SITE_URL` (QR poster, `/rate` link, canonical, `og:url`,
-    `og:image`) is `surfwithai.vercel.app`, which only 307-redirects to the production address
-    `isitworthsurf.vercel.app`. Either make `surfwithai` the production domain in Vercel
-    (Settings > Domains) or change `src/lib/site.ts` and re-run `npm run share-kit` before
-    printing posters. Some link-preview crawlers don't follow redirects for `og:image`.
-  - `/rate` opens the form only once the forecast has loaded; if Open-Meteo fails and there's no
-    saved copy, the error screen shows and the form doesn't open.
+- [ ] Open items (cleaned 2026-11-30: main address, admin password, public comments, rare
+  scheduled runs, model storage growth and missing job tests were solved and removed):
+  - `/rate` opens the form only once the forecast has loaded; if the forecast file fails and
+    there's no saved copy, the error screen shows and the form doesn't open.
   - Anyone with the public key can call `count_event` and inflate visits/installs.
-  - Admin brute force: 1 s delay per wrong guess but parallel requests aren't limited; keep the
-    password long and random (16+ characters enforced).
   - Fill in `CONTACT` in `PrivacyPage.tsx` before going public.
-  - Comments are public with no moderation; the per-device limit is beaten by clearing site
-    data (anyone with the public key can script inserts). Before launch: a way to hide comments,
-    and maybe an IP-based limit (Edge Function) or a captcha if spam appears.
+  - Comments are private now, but there's no way to read them except /admin and the SQL editor.
   - A rating send that times out may still have been saved; sending again can duplicate it
     (the 3/day limit caps this). Training should de-duplicate same device + surfed_at.
   - The location check can stay on "Checking…" if the permission prompt is ignored (the
@@ -1539,14 +1578,10 @@ Money
   - An invalid `spots.timezone` would make every rating insert fail; check new spots.
   - Bump `web/package.json` version on releases: it's the `app_version` stored with ratings
     (the service worker cache updates on its own from file hashes).
-  - No automated tests and no ESLint config in `web/` (type-check only: `npx tsc -b`).
-  - **Scheduled runs happen, but rarely**: ~3 "hourly" runs a day and the nightly ~10 h late (see
-    the review of steps 28-31). Earlier note, kept for reference:
-    scheduled runs were never seen (checked 18:19 UTC on 2026-11-22, after the 0.4.0 push
-    changed `collect.yml`): only manual runs in Actions, for both workflows. Without them there
-    is no hourly data, no predictions and **no surf alerts**. Next: Actions > Hourly collect >
-    "..." > Disable workflow, then Enable; if still nothing, trigger `workflow_dispatch` from an
-    outside scheduler (needs a GitHub token with workflow scope).
+  - No automated tests in `web/` (type check, oxlint, physics parity and CSP smoke only).
+  - Schedules: Supabase pg_cron starts collect (every 3 h) and train (03:23, migration 27);
+    GitHub's own schedules are backups. If the GitHub token in Vault expires (2027-11-26), runs
+    fall back to GitHub's late schedules with no alert.
   - Surf alerts: anyone with the public key can add fake subscriptions on real push hosts. With a
     good window they die at the first send (404), but alerts that never trigger (e.g. min 5) stay
     forever. Add a total row cap or a per-hour insert limit in a migration if spam appears.
@@ -1556,8 +1591,8 @@ Money
     a mismatch shows only as 401/403 in the alerts step.
   - A spot set to `active = false` disappears from the list, but its page (`/spot/<id>`) still
     shows the copy saved on phones that opened it before.
-  - Home screen: one `spot_reports_today` call per spot per refresh, and all spots in one
-    Open-Meteo URL; fine for tens of spots, revisit at ~100.
+  - Home screen: one `/api/forecast?spot=all` file for all spots (~25 KB compressed for 5);
+    revisit its size at ~50 spots.
   - No way to edit or delete a spot except the Supabase table editor (`add_spot.py` only adds).
   - OpenStreetMap's public tiles are fine for low traffic; a busy app needs a tile provider.
   - **No alert when runs silently stop** (GitHub only emails failed runs). Idea: show "last
@@ -1565,20 +1600,16 @@ Money
   - Hourly predict (collect, :17) and the nightly one (03:23) are in different concurrency
     groups. On the rare night the 03:17 run ends after the nightly run, it writes one hour of
     predictions from the previous model (fixed by the next hourly run).
-  - **`models` storage growth**: once a spot has enough ratings, every night saves a new
-    `.joblib` + `.json` + `models` row, even when the model is not activated; nothing is ever
-    deleted. Add pruning (e.g. inactive models > 30 days) before the 1 GB free storage matters.
   - The 4th day in Next days / Hour by hour mixes AI hours (up to 72 h ahead) with simple-score
     hours after that.
   - A broken collector fails **every hour**, and GitHub emails each failed scheduled run: fix
     or disable the workflow quickly (Actions > Hourly collect > ... > Disable workflow).
-  - Supabase free projects **pause after ~7 days without activity**; the hourly job keeps it
-    awake once it runs from `main`.
-  - GitHub **disables scheduled workflows after 60 days without commits**; re-enable in the
-    Actions tab or keep committing.
-  - `forecasts` growth: thinned since step 30 (~20 MB/year/spot after 14 days + ~5 MB for the
-    last 14 days of full runs per spot); 500 MB holds roughly 15-20 spots for years.
-    `observations`, `predictions` and `snapshots` rows are small; recheck at ~20 spots.
+  - Supabase free projects **pause after ~7 days without activity**; the collect job keeps it
+    awake.
+  - GitHub **disables scheduled workflows after 60 days without commits** (the backup
+    schedules); runs started by Supabase are not affected.
+  - `forecasts` growth: thinned after 14 days (step 30) and pruned after 90 days except what
+    training reads (step 44): ~5 MB per spot. Free-plan usage is in /admin and checked nightly.
   - Training notes: skip `ratings.hidden`; de-duplicate same device + surfed_at; rows with
     `marine_model = 'historical:best_match'` are lead-0 history, not live forecasts;
     `past_session` ratings keep the screenshot forecast in `forecast_shown.hours` (different
@@ -1590,7 +1621,6 @@ Money
     requirements file, **only in Actions** (never on my laptop).
   - The collectors use only the standard library; training needs `jobs/requirements.txt` (pinned
     scikit-learn etc.; `train.yml` installs it). Keep the pins equal wherever models are loaded.
-  - No automated tests for `jobs/` (tested by hand with dry runs and forced failures).
 - [ ] Not built yet: crowd counting (deferred). Hourly predict adds a scikit-learn install to
   every collect run (more Actions minutes; fine if the repo is public, watch the 2,000 min/month
   limit if private).
