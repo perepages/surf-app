@@ -1443,7 +1443,7 @@ Money
     9 Dependabot PRs open: #2 (Pillow 13) is already done; don't merge #8 (numpy 2.x breaks the
     pinned scikit-learn). Was: GitHub settings
     (branch protection + required checks, secret scanning, CodeQL).
-- [x] /admin sign-in fix (2026-11-30, committed on `demo/new-design`, **not released**): Supabase's
+- [x] /admin sign-in fix (2026-11-30, released in 0.10.1): Supabase's
   side checked live (generated link -> `/admin#access_token…`, `admin_summary` + `admin_usage`
   200 with that token, session signed out after). Likely cause of the 29 Nov loop: the service
   worker serves the previously installed shell first, so the first open after 0.9.0 showed the
@@ -1453,8 +1453,8 @@ Money
   (`npm --prefix web run admin-link`: one-time sign-in link opened in the default browser, no
   email, never printed). Tested in the dev app with fake tokens; **real sign-in on the live site
   with `admin-link` confirmed by me 2026-11-30**.
-- [ ] Nightly train started by Supabase (2026-11-30, committed on `demo/new-design`, not released): migration
-  `...0027_dispatch_train` (**not applied yet**; uses the same Vault token as migration 22,
+- [x] Nightly train started by Supabase (2026-11-30, released in 0.10.1): migration
+  `...0027_dispatch_train` (applied 2026-11-30 by me; checked: `dispatch_train` exists, public key 401; uses the same Vault token as migration 22,
   nothing new to create) adds `dispatch_train()` + pg_cron job `dispatch-train` at
   `23 3 * * *` UTC. `train.yml`: GitHub's own 03:23 schedule is now a backup; its first step
   (schedule only, `actions: read`, `gh run list`) sets `SKIP` when a `workflow_dispatch` run of
@@ -1483,7 +1483,7 @@ Money
   `surfwithai.vercel.app` answers 404; chart, privacy page, physics reasons/warnings and push
   errors are English only; phone hero details exist twice in the page (one hidden); the
   phone spots menu doesn't move focus into the list; `designs/` not committed (local only).
-- [ ] Saved data as columns (2026-11-30, not committed, not released): the phone's saved
+- [x] Saved data as columns (2026-11-30, released in 0.10.1): the phone's saved
   forecasts repeated all 24 field names for every hour. `lib/forecast.ts` `packHours` (reverse of
   `decodeHours`, the file's own column layout; all-empty columns left out) + `pack`/`unpack`
   for the saved forecast (cache v7); `lib/spotList.ts` `readSavedSpotList` / `writeSavedSpotList`
