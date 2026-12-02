@@ -1513,6 +1513,22 @@ Money
     tide, grid, Why panel, rate, both tabs, open day rows; home rows), no sideways scroll, no
     console errors; `tsc`, lint (warnings only), build, parity 400/400, `csp:smoke` (no CSP
     violations) pass. Not checked on a real phone.
+- [x] Step 57 (2026-12-02): "How to use" page at `#how` (`web/src/spot/HowPage.tsx`, from the
+  approved preview https://claude.ai/artifact/2DBVvgB6XCd6x6eNLzVrBw; blue theme like About).
+  Sections: the score 1-5 (chips + AI-corrected note), read a spot in ten seconds (sample hero
+  with 3 numbered markers), hour by hour (sample grid), wind words, rate your session, make it
+  yours (Your surf, Alert me, Save, This week + Spot info), put it on your phone; contents list
+  scrolls in-page without changing the address. Strings `t.how` + `t.nav.how/howShort` in
+  EN/CA/ES. Top bar: Home · How to use · About (phones show "Guide/Guia/Guía"); footer link too
+  (footer now wraps per link). Also fixed: the desktop top bar overflowed at 1024-1279 px (44 px
+  before, 164 px with the new link), so the desktop bar now starts at 1280 px (`xl`) and smaller
+  screens get the phone/tablet bar. `index.html` theme script skips `#how` (CSP hash updated).
+  Checked in the dev app at 375, 1024 and 1280 px (EN/CA/ES, no sideways scroll, no console
+  errors, spot page -> Guide switches to the blue theme); `tsc`, lint, build, `csp:smoke` pass.
+  Not released; not checked on a real phone. The spot-page "New here?" link from the preview
+  was not built. Same day: privacy page no longer says comments are shown publicly (wrong since
+  0.9.0): now private, only the admin can read them.
+  **Released 2026-12-02 as app 0.10.2** (PR from `demo/new-design`).
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

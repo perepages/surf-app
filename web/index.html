@@ -46,7 +46,7 @@
 
     <!-- Spot pages are off-white (index.css data-theme): set it before the first paint. -->
     <script>
-      if (/^\/(spot\/|rate\/?$)/.test(location.pathname) && !/^#(privacy|about)$/.test(location.hash)) {
+      if (/^\/(spot\/|rate\/?$)/.test(location.pathname) && !/^#(privacy|about|how)$/.test(location.hash)) {
         document.documentElement.dataset.theme = 'light'
         document.querySelector('meta[name="theme-color"]').setAttribute('content', '#d9e1e3')
       }

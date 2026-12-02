@@ -7,6 +7,7 @@ import { linkClick, spotPath, useRoute } from './lib/route'
 import { DEFAULT_SPOT_ID } from './lib/spot'
 import { useSpotList } from './lib/spotList'
 import { AboutPage } from './spot/AboutPage'
+import { HowPage } from './spot/HowPage'
 import { HomePage } from './spot/HomePage'
 import { IconBack } from './spot/Icons'
 import { SpotScreen } from './spot/SpotScreen'
@@ -27,7 +28,7 @@ const PrivacyPage = lazy(() => import('./components/PrivacyPage').then((m) => ({
 const OPENED_TO_RATE = window.location.pathname.replace(/\/+$/, '') === '/rate' || window.location.hash === '#rate'
 if (OPENED_TO_RATE) window.history.replaceState(null, '', spotPath(DEFAULT_SPOT_ID))
 
-/** "#privacy" and "#about" show those pages; anything else the forecast. No router needed. */
+/** "#privacy", "#about" and "#how" show those pages; anything else the forecast. No router needed. */
 function useHash(): string {
   const [hash, setHash] = useState(() => window.location.hash)
   useEffect(() => {
@@ -48,11 +49,12 @@ export default function App() {
   const hash = useHash()
   const showPrivacy = hash === '#privacy'
   const showAbout = hash === '#about'
+  const showHow = hash === '#how'
   const wide = !showPrivacy
 
   // Spot pages are off-white, everything else deep green (index.css `data-theme`). Set before
   // paint so a spot page never flashes green; index.html does the same for the first load.
-  const light = route.name === 'spot' && !showPrivacy && !showAbout
+  const light = route.name === 'spot' && !showPrivacy && !showAbout && !showHow
   useLayoutEffect(() => {
     const root = document.documentElement
     if (light) root.dataset.theme = 'light'
@@ -75,20 +77,25 @@ export default function App() {
         </ErrorBoundary>
       ) : showAbout ? (
         <AboutPage />
+      ) : showHow ? (
+        <HowPage />
       ) : route.name === 'home' ? (
         <Home now={now} online={online} />
       ) : (
         <SpotPage key={route.spotId} spotId={route.spotId} now={now} online={online} />
       )}
 
-      <footer className="mt-auto px-4 pt-10 pb-6 text-xs text-mist sm:px-10">
+      <footer className="mt-auto flex flex-wrap gap-x-4 gap-y-1 px-4 pt-10 pb-6 text-xs whitespace-nowrap text-mist sm:px-10">
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foam">
           Weather data by Open-Meteo.com
         </a>
-        <a href="#about" className="ml-4 underline underline-offset-2 hover:text-foam">
+        <a href="#how" className="underline underline-offset-2 hover:text-foam">
+          How to use
+        </a>
+        <a href="#about" className="underline underline-offset-2 hover:text-foam">
           About
         </a>
-        <a href="#privacy" className="ml-4 underline underline-offset-2 hover:text-foam">
+        <a href="#privacy" className="underline underline-offset-2 hover:text-foam">
           Privacy
         </a>
       </footer>
