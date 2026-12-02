@@ -102,7 +102,7 @@ export function HeroPhoto({ src, thumb, slug, t, tone = 'duo' }: { src: string |
 
 // ---------------------------------------------------------------- top bar
 
-type Page = 'home' | 'about' | null
+type Page = 'home' | 'how' | 'about' | null
 
 /**
  * Desktop: Home · About · CA ES EN on the left, the wordmark in the centre, the spots + "Your
@@ -135,15 +135,28 @@ export function TopBar({ current, page = null }: { current: string | null; page?
   }
   const link = (on: boolean) =>
     `-mb-px flex min-h-11 items-center border-b-2 whitespace-nowrap ${on ? 'border-accent text-foam' : 'border-transparent text-mist hover:text-foam'}`
-  // Fixed-width slots: switching language changes the words, never where things sit.
-  const pageLinks = (
+  // Desktop: fixed-width slots, so switching language changes the words, never where things sit.
+  // Phone / tablet: natural widths (short "Guide" label on phones), so the row fits next to the Spots button.
+  const pageLinks = (phone: boolean) => (
     <>
-      <li className="w-[4.5rem] shrink-0">
+      <li className={phone ? 'mr-4 shrink-0' : 'w-[4.5rem] shrink-0'}>
         <a href="/" onClick={linkClick} aria-current={page === 'home' ? 'page' : undefined} className={link(page === 'home')}>
           {t.nav.home}
         </a>
       </li>
-      <li className="w-[6rem] shrink-0">
+      <li className={phone ? 'mr-4 shrink-0' : 'w-[7.5rem] shrink-0'}>
+        <a href="#how" aria-current={page === 'how' ? 'page' : undefined} className={link(page === 'how')}>
+          {phone ? (
+            <>
+              <span className="sm:hidden">{t.nav.howShort}</span>
+              <span className="hidden sm:inline">{t.nav.how}</span>
+            </>
+          ) : (
+            t.nav.how
+          )}
+        </a>
+      </li>
+      <li className={phone ? 'shrink-0' : 'w-[6rem] shrink-0'}>
         <a href="#about" aria-current={page === 'about' ? 'page' : undefined} className={link(page === 'about')}>
           {t.nav.about}
         </a>
@@ -174,7 +187,7 @@ export function TopBar({ current, page = null }: { current: string | null; page?
     <header className="text-sm font-medium">
       {/* Phone / tablet: logo + language + Your surf on top; Home, About and the Spots button
           (a menu with just the spots) below. */}
-      <div ref={menuBox} className="relative flex flex-col gap-2 lg:hidden">
+      <div ref={menuBox} className="relative flex flex-col gap-2 xl:hidden">
         <div className="flex items-center justify-between gap-3">
           <a href="/" onClick={linkClick} className="flex min-w-0 shrink items-center gap-2 text-foam" aria-label={t.allSpots}>
             {current && <IconBack size={16} className="shrink-0 text-mist" />}
@@ -187,7 +200,7 @@ export function TopBar({ current, page = null }: { current: string | null; page?
         </div>
         <div className="flex items-center justify-between gap-3 border-b border-line">
           <nav aria-label={t.nav.menu}>
-            <ul className="flex">{pageLinks}</ul>
+            <ul className="flex">{pageLinks(true)}</ul>
           </nav>
           <button
             type="button"
@@ -234,11 +247,11 @@ export function TopBar({ current, page = null }: { current: string | null; page?
         )}
       </div>
 
-      {/* Desktop */}
-      <div className="hidden grid-cols-[1fr_auto_1fr] items-center gap-8 lg:grid">
+      {/* Desktop (from 1280 px: below that the five spot names + page links don't fit one row) */}
+      <div className="hidden grid-cols-[1fr_auto_1fr] items-center gap-8 xl:grid">
         <div className="flex items-center gap-4">
           <nav aria-label={t.nav.menu}>
-            <ul className="flex">{pageLinks}</ul>
+            <ul className="flex">{pageLinks(false)}</ul>
           </nav>
           <LangToggle lang={lang} setLang={setLang} />
           <button

@@ -24,7 +24,7 @@ export function PrivacyPage() {
       <Section title="When you rate a session">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Your answers: when (today or yesterday, part of the day), the 1-5 score, and wave size, surface, crowd and comment if you gave them.</li>
-          <li>Your comment is shown publicly on the spot screen under today’s reports, with your score and the part of the day. Nothing else about you is shown with it, so don’t write your name in it.</li>
+          <li>Your comment is private: it is never shown in the app. Only the person who runs the app can read it, to spot problems and spam.</li>
           <li>The forecast numbers and score the app showed for that hour, so we can see where the forecast was wrong.</li>
           <li>
             Later, the weather public stations measured near the beach around that time (rain, wind, temperature; Meteocat open data), so
@@ -59,7 +59,7 @@ export function PrivacyPage() {
         <p>
           Everyone sees summaries only, and only once at least 3 people have rated: how many rated today,
           the median score, the most common wave size and crowd, and the daily median for the last 14
-          days (days with fewer than 3 ratings aren’t shown). Comments are never shown to anyone. Single
+          days (days with fewer than 3 ratings aren’t shown). Comments are never shown in the app. Single
           ratings can’t be read, changed or deleted through the app, not even by whoever sent them; only
           the nightly training job and the app’s admin (to hide spam) read them. Like any website, the services we use (Supabase for the
           database, and our hosting) may keep short technical logs of requests.
