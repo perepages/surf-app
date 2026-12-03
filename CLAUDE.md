@@ -1576,6 +1576,9 @@ Money
   "Exemple il·lustratiu", values in `EXAMPLE_DAY`), the 5 beaches, QR 27 mm to the HOME page
   (`SITE_URL`, not `/rate` like the poster), free/no ads/no account, Open-Meteo credit. Print at
   100%. Not yet scanned with a phone.
+- [x] **Released 2026-12-03 as app 0.10.4** (PR #14, all checks green): step 58 translations,
+  contact address + footer, beach flyers. Live confirmed: bundle has 0.10.4, the contact address
+  and the Catalan strings; `/api/forecast` 200.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on
