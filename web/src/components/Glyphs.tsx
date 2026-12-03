@@ -28,7 +28,7 @@ const W = 140
 const H = 30
 
 /** Today's sea level as a little curve with a dot at "now". Null when there is no tide data. */
-export function TideMini({ hours, now, timezone }: { hours: HourConditions[]; now: number; timezone: string }) {
+export function TideMini({ hours, now, timezone, className }: { hours: HourConditions[]; now: number; timezone: string; className?: string }) {
   const pts = hours.filter((h): h is HourConditions & { tide: number } => h.tide != null)
   if (pts.length < 3) return null
   const t0 = pts[0].time
@@ -42,7 +42,8 @@ export function TideMini({ hours, now, timezone }: { hours: HourConditions[]; no
   const nowPt = pts.reduce((a, b) => (Math.abs(b.time - now) < Math.abs(a.time - now) ? b : a))
   const ticks = pts.filter((p) => ['06', '12', '18'].includes(hh(p.time, timezone)))
   return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tide today">
+    // With a className the caller sizes it (it scales from the viewBox); otherwise 140x30 px.
+    <svg {...(className ? { className } : { width: W, height: H })} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tide today">
       <path d={line} fill="none" stroke="var(--color-mist)" strokeWidth="1.6" />
       {now >= t0 && now <= t1 + 3600 && <circle cx={x(nowPt.time)} cy={y(nowPt.tide)} r="3.5" fill="var(--color-foam)" />}
       {ticks.map((p) => (
