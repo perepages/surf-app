@@ -23,6 +23,7 @@ import { usePrefs } from '../lib/prefs'
 import { readLocalAlerts, syncAlerts } from '../lib/push'
 import type { ReportsState } from '../lib/reports'
 import { fmt, seriesOf, windowFactor } from '../scoring/physics'
+import { messLine, warningText, wetsuitIn } from './physText'
 import { resolveScore } from '../scoring/resolveScore'
 import type { Score, ScoreValue } from '../scoring/types'
 import type { useSpotForecast } from '../useSpotForecast'
@@ -309,7 +310,7 @@ export function SpotScreen(props: Props) {
             focus ? (
               <div className="grid gap-4 lg:grid-cols-2">
                 <Swells className="lg:col-span-2" t={t} hour={focus} tz={tz} facing={facing} win={swellWindow} />
-                <DayCard t={t} hour={focus} day={days[focusDayIdx]} tz={tz} wetsuit={focusScore?.physics?.wetsuit ?? null} />
+                <DayCard t={t} hour={focus} day={days[focusDayIdx]} tz={tz} wetsuit={wetsuitIn(t, focusScore?.physics?.wetsuit ?? null)} />
                 <BeachCard t={t} hour={focus} facing={facing} window={swellWindow} />
               </div>
             ) : null
@@ -1317,7 +1318,7 @@ function Why({ t, hour, score, facing, win, model }: { t: Strings; hour: HourCon
             <ul className="flex flex-col gap-1.5" aria-label={t.safety}>
               {ph.warnings.map((w) => (
                 <li key={w.kind} role="alert" className="flex items-start gap-2 rounded-[2px] border border-coral/50 bg-coral/10 px-3 py-2 text-sm font-semibold text-coral-text">
-                  <IconWarn size={16} className="mt-0.5 shrink-0" /> {w.text}
+                  <IconWarn size={16} className="mt-0.5 shrink-0" /> {warningText(t, w)}
                 </li>
               ))}
             </ul>
@@ -1325,7 +1326,7 @@ function Why({ t, hour, score, facing, win, model }: { t: Strings; hour: HourCon
           {ph?.mess && (
             <div className="rounded-[2px] border border-sand/40 px-3 py-2">
               <p className="text-xs font-semibold tracking-[0.04em] text-sand uppercase">{t.messTitle}</p>
-              <p className="text-sm leading-snug">{ph.mess}</p>
+              <p className="text-sm leading-snug">{ph.messInfo ? messLine(t, ph.messInfo) : ph.mess}</p>
             </div>
           )}
           {weather && (

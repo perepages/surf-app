@@ -1,8 +1,7 @@
 // Every string of the spot page and its sheets (rate your session, your surf, alert me), in
 // English, Catalan and Spanish. The language is picked in the page's top bar and remembered on
 // this phone (`surf:lang`); it starts from the phone's language.
-// Not translated: the score's own reason text and safety warnings (they come from the scoring
-// code, English only), the "Forecast vs surfers" chart and the privacy page.
+// Not translated yet: the AI model's reason text (written in English by the nightly job).
 
 import { useEffect, useState } from 'react'
 
@@ -196,7 +195,14 @@ const en = {
   },
 
   // ---- Top bar + About page
-  nav: { home: 'Home', how: 'How to use', howShort: 'Guide', about: 'About', menu: 'Pages' },
+  nav: { home: 'Home', how: 'How to use', howShort: 'Guide', about: 'About', privacy: 'Privacy', contact: 'Contact', menu: 'Pages' },
+  footer: {
+    tagline: 'A surf forecast that learns from the people who surf. Free, no ads, no account.',
+    contactNote: 'Questions, ideas, or a spot or ratings you want removed.',
+    pages: 'Pages',
+    copy: 'Copy',
+    copied: 'Copied',
+  },
   how: {
     title: 'How to use MeridianSwell',
     lead: 'Two minutes to read a spot like a local: what the score means, when to go, and how your ratings make the forecast better.',
@@ -260,6 +266,8 @@ const en = {
     creditsTitle: 'Data',
     credits: 'Weather data by Open-Meteo.com. Buoys: Puertos del Estado (used for training only). Weather stations: Meteocat. Map: © OpenStreetMap contributors.',
     privacy: 'What we save (privacy)',
+    contactTitle: 'Contact',
+    contact: 'Questions, ideas, a spot you want removed from the app, or ratings you want deleted: write to',
     back: 'Back to the spots',
   },
 
@@ -401,9 +409,113 @@ const en = {
     notConfigured: 'Alerts aren’t switched on for this version of the app yet.',
     unsupported: 'This browser can’t receive alerts. On iPhone you need iOS 16.4 or newer; on Android use Chrome, Firefox or Samsung Internet.',
   },
+  /** Text from the physics score (safety warnings, messy waves, wetsuit). */
+  phys: {
+    thunder: 'Thunderstorm risk: lightning, stay out of the water',
+    waterQuality: (mm: string) => `${mm} mm of rain in a day recently: water near drains and river mouths may be polluted for 2-3 days`,
+    rip: 'Big waves straight onto the beach: strong rip currents likely',
+    tooBig: (h: string, lim: string) => `Waves around ${h} m: above your limit of ${lim} m`,
+    trains: { swell: 'Another swell', secondary_swell: 'Secondary swell', wind: 'Wind waves' } as Record<string, string>,
+    /** "from the S" / "from another direction" (null = unknown). */
+    from: (dir: string | null) => (dir ? `from the ${dir}` : 'from another direction'),
+    against: (what: string, from: string, main: string) => `${what} ${from} is running against the main ${main} swell: bumpy faces, sets break unpredictably`,
+    windOnTop: (from: string, main: string) => `Wind waves ${from} on top of the ${main} swell: choppy surface`,
+    crossing: (what: string, from: string, main: string, angle: string) => `${what} ${from} is crossing the main ${main} swell at ${angle}°: peaky and inconsistent`,
+    wetsuit: { '5/4 mm + boots': '5/4 mm + boots', '4/3 mm': '4/3 mm', '3/2 mm': '3/2 mm', 'shorty or none': 'shorty or none' } as Record<string, string>,
+  },
+  /** "Forecast vs surfers" / "Who called it?" chart. */
+  chart: {
+    titleWho: 'Who called it?',
+    titleVs: 'Forecast vs surfers',
+    intro: (n: number) => `Last ${n} days. Where the lines split, the forecast was wrong.`,
+    offA: 'The physics rules were off by',
+    offB: 'on average',
+    aiBy: ', the AI score by',
+    withRatings: (n: number) => `(${n} ${n === 1 ? 'day' : 'days'} with ratings).`,
+    rules: 'Physics rules',
+    ai: 'AI score',
+    surfers: 'Surfers',
+    legend: 'Legend',
+    aria: 'Line chart of daily physics-rules score, AI score and surfer rating; the same numbers are in the table below.',
+    noSurfers: (n: number) => `No surfer ratings in the last ${n} days yet, so there’s nothing to compare against.`,
+    noAi: 'The AI score appears here once a model has been trained on enough ratings.',
+    table: 'Show as a table',
+    colDay: 'Day',
+    colRules: 'Rules',
+    colAi: 'AI',
+    colSurfers: 'Surfers',
+    colReports: 'Reports',
+    aiCloser: 'AI closer',
+    forecastCloser: 'Forecast closer',
+    rulesCloser: 'Rules closer',
+    same: 'Same',
+    scoreboard: (compared: number, days: number, ai: number, rules: number, same: number) => {
+      const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`
+      return `On ${compared} rated ${compared === 1 ? 'hour' : 'hours'} in the last ${days} days, the AI was closer to what surfers said ${times(ai)}, the rules alone ${times(rules)}${same > 0 ? ` (equally close ${times(same)})` : ''}.`
+    },
+    noAiHours: (days: number) => `No rated hours with an AI score in the last ${days} days yet.`,
+    learnedLine: (n: number | null, spots: number | null) =>
+      `The AI score has learned from ${n == null ? 'surfers’ reports' : `${n} surfer ${n === 1 ? 'report' : 'reports'}`}${spots && spots > 1 ? ` across ${spots} spots` : ''} so far. Every rating helps it.`,
+    reports: (n: number) => (n ? `${n} ${n === 1 ? 'report' : 'reports'}` : 'No reports'),
+  },
+  /** Errors when turning an alert on. */
+  pushErr: {
+    denied: 'Notifications are blocked for this app. Allow them in your phone’s settings, then try again.',
+    noPermission: 'No permission to send notifications.',
+    incomplete: 'The browser gave an incomplete push subscription.',
+    notReady: 'The app isn’t fully installed yet. Reload and try again.',
+    save: (detail: string) => `Couldn’t save the alert (${detail}). Try again in a moment.`,
+  },
+  /** The "#privacy" page. */
+  privacy: {
+    back: 'Back to the forecast',
+    title: 'What we save',
+    lead: 'No account, no name, no email. Only what you send when you rate a session, used to make the forecast better.',
+    rateTitle: 'When you rate a session',
+    rate: [
+      'Your answers: when (today or yesterday, part of the day), the 1-5 score, and wave size, surface, crowd and comment if you gave them.',
+      'Your comment is private: it is never shown in the app. Only the person who runs the app can read it, to spot problems and spam.',
+      'The forecast numbers and score the app showed for that hour, so we can see where the forecast was wrong.',
+      'Later, the weather public stations measured near the beach around that time (rain, wind, temperature; Meteocat open data), so a rainy day with good waves isn’t learned as bad waves.',
+      'The app version.',
+      'A random device id, created on this phone. It isn’t linked to you; it lets us limit each phone to 3 ratings a day and spot spam.',
+      'To stop one network from sending lots of ratings, the database keeps a scrambled code made from your IP address (not the address itself, and not linked to your rating) for 48 hours, then deletes it.',
+      '“At the beach: yes”, only if you tapped the location check and your phone found it was within 3 km of the beach.',
+    ] as string[],
+    neverTitle: 'What we never save',
+    never: [
+      'Your location. The distance check happens on your phone; the position is never sent anywhere.',
+      'Your IP address, in our database.',
+      'Anything about you if you only look at the forecast.',
+      'Cookies, or any id for counting visitors.',
+    ] as string[],
+    countTitle: 'Counting visits',
+    count:
+      'Each time the app opens, it adds 1 to a counter for that day (one counter for the browser, one for the installed app), and 1 to another when your browser reports that the app was installed. Only the daily totals are kept: no cookie, no id, nothing stored on your phone, nothing that tells one visit from another.',
+    whoTitle: 'Who sees it',
+    who:
+      'Everyone sees summaries only, and only once at least 3 people have rated: how many rated today, the median score, the most common wave size and crowd, and the daily median for the last 14 days (days with fewer than 3 ratings aren’t shown). Comments are never shown in the app. Single ratings can’t be read, changed or deleted through the app, not even by whoever sent them; only the nightly training job and the app’s admin (to hide spam) read them. Like any website, the services we use (Supabase for the database, and our hosting) may keep short technical logs of requests.',
+    otherTitle: 'Other services your browser talks to',
+    other:
+      'None for the forecast: our server asks Open-Meteo every few hours for every beach, and the app downloads the result from this site. OpenStreetMap, only when you open the map: its servers send the map pictures for the area on screen and see your IP address. Google Fonts, for the font used for numbers: it sees your IP address too. Cloudflare Turnstile, only when you send a rating: an invisible check that you’re a person and not a spam robot (no cookie, no puzzle in most cases); Cloudflare sees your IP address and some browser details for that check. Everything else comes from this app itself or our database (Supabase).',
+    phoneTitle: 'Stored on this phone',
+    phone:
+      'The app itself and the last forecast, AI scores and report summaries it loaded (so it opens instantly and works offline), the times of your last ratings (for the 3-a-day limit), the device id, and your favourite spots, list/map choice, language and “Your surf” settings (level, max wave size, rain; never sent anywhere). Clearing this site’s data, or removing the app, removes all of it.',
+    deviceId: 'Device id:',
+    noId: 'none yet (created when you first rate)',
+    forget: 'Forget it',
+    forgetNote: 'Forgetting it means your next rating gets a new id. Ratings already sent stay, without anything linking them to you.',
+    contact: (c: string) => ` To have ratings from this phone removed, send the id above to ${c}.`,
+    alertsTitle: 'Surf alerts (only if you turn one on)',
+    alerts:
+      'To send an alert we store your browser’s push address (a long random link at Google, Apple, Mozilla or Microsoft, who deliver the notification), its encryption keys, the spot and the score you picked. No name, location or device id. The alert text goes through that push service, encrypted. “Turn off” deletes it at once; so does removing the app, the next time an alert would be sent.',
+  },
 }
 
 export type Strings = typeof en
+
+/** Catalan "from" a compass point: "de l’E", "de l’ESE", otherwise "del S", "del SSW". */
+const caDe = (dir: string) => (dir.startsWith('E') ? `de l’${dir}` : `del ${dir}`)
 
 const ca: Strings = {
   locale: 'ca',
@@ -587,7 +699,14 @@ const ca: Strings = {
     noneShort: 'Res de bo aquesta setmana',
   },
 
-  nav: { home: 'Inici', how: 'Com usar-la', howShort: 'Guia', about: 'Sobre', menu: 'Pàgines' },
+  nav: { home: 'Inici', how: 'Com usar-la', howShort: 'Guia', about: 'Sobre', privacy: 'Privacitat', contact: 'Contacte', menu: 'Pàgines' },
+  footer: {
+    tagline: 'Una previsió de surf que aprèn de qui hi surfeja. Gratis, sense anuncis, sense compte.',
+    contactNote: 'Preguntes, idees, o un spot o valoracions que vols treure.',
+    pages: 'Pàgines',
+    copy: 'Copia',
+    copied: 'Copiat',
+  },
   how: {
     title: 'Com fer servir MeridianSwell',
     lead: 'Dos minuts per llegir un spot com algú d’aquí: què vol dir la nota, quan anar-hi i com les teves puntuacions milloren la previsió.',
@@ -651,6 +770,8 @@ const ca: Strings = {
     creditsTitle: 'Dades',
     credits: 'Dades meteorològiques d’Open-Meteo.com. Boies: Puertos del Estado (només per entrenar). Estacions: Meteocat. Mapa: © col·laboradors d’OpenStreetMap.',
     privacy: 'Què desem (privacitat)',
+    contactTitle: 'Contacte',
+    contact: 'Preguntes, idees, un spot que vols que es tregui de l’app o valoracions que vols esborrar: escriu a',
     back: 'Tornar als spots',
   },
 
@@ -787,6 +908,102 @@ const ca: Strings = {
     blockedOther: 'Toca la icona a l’esquerra de l’adreça (o mantén premuda la icona de l’app > Informació > Notificacions) i permet les notificacions; després torna aquí.',
     notConfigured: 'Els avisos encara no estan activats en aquesta versió de l’app.',
     unsupported: 'Aquest navegador no pot rebre avisos. A l’iPhone cal iOS 16.4 o posterior; a Android fes servir Chrome, Firefox o Samsung Internet.',
+  },
+  phys: {
+    thunder: 'Risc de tempesta: llamps, no entris a l’aigua',
+    waterQuality: (mm) => `${mm} mm de pluja en un dia fa poc: l’aigua a prop de desguassos i desembocadures pot estar contaminada 2-3 dies`,
+    rip: 'Onades grans de cara a la platja: probables corrents de retorn forts',
+    tooBig: (h, lim) => `Onades d’uns ${h} m: per sobre del teu límit de ${lim} m`,
+    trains: { swell: 'Un altre mar de fons', secondary_swell: 'El mar de fons secundari', wind: 'El mar de vent' },
+    from: (dir) => (dir ? caDe(dir) : 'd’una altra direcció'),
+    against: (what, from, main) => `${what} ${from} va en contra del mar de fons principal ${caDe(main)}: parets irregulars, les sèries trenquen de manera imprevisible`,
+    windOnTop: (from, main) => `Mar de vent ${from} damunt del mar de fons ${caDe(main)}: superfície picada`,
+    crossing: (what, from, main, angle) => `${what} ${from} es creua amb el mar de fons principal ${caDe(main)} a ${angle}°: onades en pic i irregulars`,
+    wetsuit: { '5/4 mm + boots': '5/4 mm + escarpins', '4/3 mm': '4/3 mm', '3/2 mm': '3/2 mm', 'shorty or none': 'shorty o res' },
+  },
+  chart: {
+    titleWho: 'Qui l’ha encertat?',
+    titleVs: 'Previsió vs surfistes',
+    intro: (n) => `Últims ${n} dies. On les línies se separen, la previsió es va equivocar.`,
+    offA: 'Les regles físiques s’han desviat',
+    offB: 'punts de mitjana',
+    aiBy: ', la puntuació IA',
+    withRatings: (n) => `(${n} ${n === 1 ? 'dia' : 'dies'} amb valoracions).`,
+    rules: 'Regles físiques',
+    ai: 'Puntuació IA',
+    surfers: 'Surfistes',
+    legend: 'Llegenda',
+    aria: 'Gràfic de línies de la puntuació diària de les regles físiques, la puntuació IA i la valoració dels surfistes; els mateixos números són a la taula de sota.',
+    noSurfers: (n) => `Encara no hi ha valoracions de surfistes dels últims ${n} dies, així que no hi ha res per comparar.`,
+    noAi: 'La puntuació IA apareix aquí quan s’ha entrenat un model amb prou valoracions.',
+    table: 'Mostra com a taula',
+    colDay: 'Dia',
+    colRules: 'Regles',
+    colAi: 'IA',
+    colSurfers: 'Surfistes',
+    colReports: 'Valoracions',
+    aiCloser: 'IA més a prop',
+    forecastCloser: 'Previsió més a prop',
+    rulesCloser: 'Regles més a prop',
+    same: 'Igual',
+    scoreboard: (compared, days, ai, rules, same) => {
+      const times = (n: number) => `${n} ${n === 1 ? 'vegada' : 'vegades'}`
+      return `En ${compared} ${compared === 1 ? 'hora valorada' : 'hores valorades'} dels últims ${days} dies, la IA s’ha acostat més al que deien els surfistes ${times(ai)}, i les regles soles ${times(rules)}${same > 0 ? ` (igual de prop ${times(same)})` : ''}.`
+    },
+    noAiHours: (days) => `Encara no hi ha hores valorades amb puntuació IA dels últims ${days} dies.`,
+    learnedLine: (n, spots) =>
+      `Fins ara, la puntuació IA ha après de ${n == null ? 'les valoracions dels surfistes' : `${n} ${n === 1 ? 'valoració' : 'valoracions'} de surfistes`}${spots && spots > 1 ? ` de ${spots} spots` : ''}. Cada valoració l’ajuda.`,
+    reports: (n) => (n ? `${n} ${n === 1 ? 'valoració' : 'valoracions'}` : 'Cap valoració'),
+  },
+  pushErr: {
+    denied: 'Les notificacions estan bloquejades per a aquesta app. Permet-les a la configuració del telèfon i torna-ho a provar.',
+    noPermission: 'No hi ha permís per enviar notificacions.',
+    incomplete: 'El navegador ha donat una subscripció d’avisos incompleta.',
+    notReady: 'L’app encara no està instal·lada del tot. Recarrega la pàgina i torna-ho a provar.',
+    save: (detail) => `No s’ha pogut desar l’avís (${detail}). Torna-ho a provar d’aquí a una estona.`,
+  },
+  privacy: {
+    back: 'Torna a la previsió',
+    title: 'Què guardem',
+    lead: 'Sense compte, sense nom, sense correu. Només el que envies quan valores una sessió, per millorar la previsió.',
+    rateTitle: 'Quan valores una sessió',
+    rate: [
+      'Les teves respostes: quan (avui o ahir, part del dia), la puntuació 1-5, i la mida de l’onada, la superfície, la gent i el comentari si els has posat.',
+      'El teu comentari és privat: no es mostra mai a l’app. Només el pot llegir qui porta l’app, per detectar problemes i spam.',
+      'Els números de la previsió i la puntuació que mostrava l’app per a aquella hora, per veure on s’ha equivocat la previsió.',
+      'Més tard, el temps que van mesurar les estacions públiques a prop de la platja cap a aquella hora (pluja, vent, temperatura; dades obertes del Meteocat), perquè un dia de pluja amb bones onades no s’aprengui com a onades dolentes.',
+      'La versió de l’app.',
+      'Un identificador aleatori del dispositiu, creat en aquest telèfon. No està lligat a tu; serveix per limitar cada telèfon a 3 valoracions al dia i detectar spam.',
+      'Perquè una mateixa xarxa no enviï moltes valoracions, la base de dades guarda durant 48 hores un codi barrejat fet a partir de la teva adreça IP (no l’adreça mateixa, i no lligat a la valoració), i després l’esborra.',
+      '“A la platja: sí”, només si has tocat la comprovació d’ubicació i el telèfon ha vist que eres a menys de 3 km de la platja.',
+    ],
+    neverTitle: 'Què no guardem mai',
+    never: [
+      'La teva ubicació. La comprovació de distància es fa al telèfon; la posició no s’envia enlloc.',
+      'La teva adreça IP, a la nostra base de dades.',
+      'Res sobre tu si només mires la previsió.',
+      'Galetes, ni cap identificador per comptar visitants.',
+    ],
+    countTitle: 'Comptar visites',
+    count:
+      'Cada cop que s’obre l’app, suma 1 a un comptador d’aquell dia (un per al navegador i un per a l’app instal·lada), i 1 a un altre quan el navegador avisa que s’ha instal·lat l’app. Només es guarden els totals diaris: cap galeta, cap identificador, res guardat al telèfon, res que distingeixi una visita d’una altra.',
+    whoTitle: 'Qui ho veu',
+    who:
+      'Tothom veu només resums, i només quan hi ha almenys 3 valoracions: quantes n’hi ha avui, la puntuació mediana, la mida d’onada i la gent més habituals, i la mediana diària dels últims 14 dies (els dies amb menys de 3 valoracions no es mostren). Els comentaris no es mostren mai a l’app. Les valoracions soles no es poden llegir, canviar ni esborrar des de l’app, ni tan sols per qui les ha enviat; només les llegeixen l’entrenament de cada nit i l’administrador de l’app (per amagar spam). Com qualsevol web, els serveis que fem servir (Supabase per a la base de dades, i l’allotjament) poden guardar registres tècnics breus de les peticions.',
+    otherTitle: 'Altres serveis amb què parla el navegador',
+    other:
+      'Cap per a la previsió: el nostre servidor demana les dades a Open-Meteo per a cada platja, i l’app baixa el resultat d’aquest mateix web. OpenStreetMap, només quan obres el mapa: els seus servidors envien les imatges del mapa de la zona en pantalla i veuen la teva adreça IP. Google Fonts, per a la lletra dels números: també veu la teva adreça IP. Cloudflare Turnstile, només quan envies una valoració: una comprovació invisible que ets una persona i no un robot d’spam (sense galetes, normalment sense trencaclosques); Cloudflare veu la teva adreça IP i alguns detalls del navegador per fer-la. Tota la resta ve de l’app mateixa o de la nostra base de dades (Supabase).',
+    phoneTitle: 'Guardat en aquest telèfon',
+    phone:
+      'L’app mateixa i l’última previsió, puntuacions IA i resums de valoracions que ha carregat (perquè s’obri a l’instant i funcioni sense connexió), les hores de les teves últimes valoracions (pel límit de 3 al dia), l’identificador del dispositiu, i els teus spots preferits, l’opció llista/mapa, l’idioma i els ajustos de “El teu surf” (nivell, mida màxima, pluja; no s’envien enlloc). Esborrar les dades d’aquest web, o treure l’app, ho esborra tot.',
+    deviceId: 'Identificador del dispositiu:',
+    noId: 'encara cap (es crea la primera vegada que valores)',
+    forget: 'Oblida’l',
+    forgetNote: 'Si l’oblides, la propera valoració tindrà un identificador nou. Les valoracions ja enviades es queden, sense res que les lligui a tu.',
+    contact: (c) => ` Per esborrar les valoracions d’aquest telèfon, envia l’identificador de dalt a ${c}.`,
+    alertsTitle: 'Avisos de surf (només si n’actives un)',
+    alerts:
+      'Per enviar un avís guardem l’adreça d’avisos del navegador (un enllaç llarg i aleatori de Google, Apple, Mozilla o Microsoft, que són qui entreguen la notificació), les seves claus de xifratge, l’spot i la puntuació que has triat. Sense nom, ubicació ni identificador del dispositiu. El text de l’avís passa per aquell servei, xifrat. “Desactiva” ho esborra a l’instant; també treure l’app, el proper cop que s’hauria d’enviar un avís.',
   },
 }
 
@@ -972,7 +1189,14 @@ const es: Strings = {
     noneShort: 'Nada bueno esta semana',
   },
 
-  nav: { home: 'Inicio', how: 'Cómo usarla', howShort: 'Guía', about: 'Acerca de', menu: 'Páginas' },
+  nav: { home: 'Inicio', how: 'Cómo usarla', howShort: 'Guía', about: 'Acerca de', privacy: 'Privacidad', contact: 'Contacto', menu: 'Páginas' },
+  footer: {
+    tagline: 'Una previsión de surf que aprende de quien surfea. Gratis, sin anuncios, sin cuenta.',
+    contactNote: 'Preguntas, ideas, o un spot o valoraciones que quieres quitar.',
+    pages: 'Páginas',
+    copy: 'Copiar',
+    copied: 'Copiado',
+  },
   how: {
     title: 'Cómo usar MeridianSwell',
     lead: 'Dos minutos para leer un spot como alguien de aquí: qué significa la nota, cuándo ir y cómo tus valoraciones mejoran la previsión.',
@@ -1036,6 +1260,8 @@ const es: Strings = {
     creditsTitle: 'Datos',
     credits: 'Datos meteorológicos de Open-Meteo.com. Boyas: Puertos del Estado (solo para entrenar). Estaciones: Meteocat. Mapa: © colaboradores de OpenStreetMap.',
     privacy: 'Qué guardamos (privacidad)',
+    contactTitle: 'Contacto',
+    contact: 'Preguntas, ideas, un spot que quieres que se quite de la app o valoraciones que quieres borrar: escribe a',
     back: 'Volver a los spots',
   },
 
@@ -1172,6 +1398,102 @@ const es: Strings = {
     blockedOther: 'Toca el icono a la izquierda de la dirección (o mantén pulsado el icono de la app > Información > Notificaciones) y permite las notificaciones; después vuelve aquí.',
     notConfigured: 'Los avisos aún no están activados en esta versión de la app.',
     unsupported: 'Este navegador no puede recibir avisos. En el iPhone necesitas iOS 16.4 o posterior; en Android usa Chrome, Firefox o Samsung Internet.',
+  },
+  phys: {
+    thunder: 'Riesgo de tormenta: rayos, no te metas en el agua',
+    waterQuality: (mm) => `${mm} mm de lluvia en un día hace poco: el agua cerca de desagües y desembocaduras puede estar contaminada 2-3 días`,
+    rip: 'Olas grandes de frente a la playa: probables corrientes de retorno fuertes',
+    tooBig: (h, lim) => `Olas de unos ${h} m: por encima de tu límite de ${lim} m`,
+    trains: { swell: 'Otro mar de fondo', secondary_swell: 'El mar de fondo secundario', wind: 'El mar de viento' },
+    from: (dir) => (dir ? `del ${dir}` : 'de otra dirección'),
+    against: (what, from, main) => `${what} ${from} va en contra del mar de fondo principal del ${main}: paredes irregulares, las series rompen de forma imprevisible`,
+    windOnTop: (from, main) => `Mar de viento ${from} encima del mar de fondo del ${main}: superficie picada`,
+    crossing: (what, from, main, angle) => `${what} ${from} se cruza con el mar de fondo principal del ${main} a ${angle}°: olas en pico e irregulares`,
+    wetsuit: { '5/4 mm + boots': '5/4 mm + escarpines', '4/3 mm': '4/3 mm', '3/2 mm': '3/2 mm', 'shorty or none': 'shorty o nada' },
+  },
+  chart: {
+    titleWho: '¿Quién acertó?',
+    titleVs: 'Previsión vs surfistas',
+    intro: (n) => `Últimos ${n} días. Donde las líneas se separan, la previsión se equivocó.`,
+    offA: 'Las reglas físicas se desviaron',
+    offB: 'puntos de media',
+    aiBy: ', la puntuación IA',
+    withRatings: (n) => `(${n} ${n === 1 ? 'día' : 'días'} con valoraciones).`,
+    rules: 'Reglas físicas',
+    ai: 'Puntuación IA',
+    surfers: 'Surfistas',
+    legend: 'Leyenda',
+    aria: 'Gráfico de líneas de la puntuación diaria de las reglas físicas, la puntuación IA y la valoración de los surfistas; los mismos números están en la tabla de abajo.',
+    noSurfers: (n) => `Aún no hay valoraciones de surfistas de los últimos ${n} días, así que no hay nada con qué comparar.`,
+    noAi: 'La puntuación IA aparece aquí cuando se ha entrenado un modelo con suficientes valoraciones.',
+    table: 'Ver como tabla',
+    colDay: 'Día',
+    colRules: 'Reglas',
+    colAi: 'IA',
+    colSurfers: 'Surfistas',
+    colReports: 'Valoraciones',
+    aiCloser: 'IA más cerca',
+    forecastCloser: 'Previsión más cerca',
+    rulesCloser: 'Reglas más cerca',
+    same: 'Igual',
+    scoreboard: (compared, days, ai, rules, same) => {
+      const times = (n: number) => `${n} ${n === 1 ? 'vez' : 'veces'}`
+      return `En ${compared} ${compared === 1 ? 'hora valorada' : 'horas valoradas'} de los últimos ${days} días, la IA se acercó más a lo que dijeron los surfistas ${times(ai)}, y las reglas solas ${times(rules)}${same > 0 ? ` (igual de cerca ${times(same)})` : ''}.`
+    },
+    noAiHours: (days) => `Aún no hay horas valoradas con puntuación IA de los últimos ${days} días.`,
+    learnedLine: (n, spots) =>
+      `Hasta ahora, la puntuación IA ha aprendido de ${n == null ? 'las valoraciones de los surfistas' : `${n} ${n === 1 ? 'valoración' : 'valoraciones'} de surfistas`}${spots && spots > 1 ? ` de ${spots} spots` : ''}. Cada valoración la ayuda.`,
+    reports: (n) => (n ? `${n} ${n === 1 ? 'valoración' : 'valoraciones'}` : 'Sin valoraciones'),
+  },
+  pushErr: {
+    denied: 'Las notificaciones están bloqueadas para esta app. Permítelas en los ajustes del teléfono y vuelve a intentarlo.',
+    noPermission: 'No hay permiso para enviar notificaciones.',
+    incomplete: 'El navegador dio una suscripción de avisos incompleta.',
+    notReady: 'La app aún no está instalada del todo. Recarga la página y vuelve a intentarlo.',
+    save: (detail) => `No se pudo guardar el aviso (${detail}). Vuelve a intentarlo en un momento.`,
+  },
+  privacy: {
+    back: 'Volver a la previsión',
+    title: 'Qué guardamos',
+    lead: 'Sin cuenta, sin nombre, sin correo. Solo lo que envías al valorar una sesión, para mejorar la previsión.',
+    rateTitle: 'Cuando valoras una sesión',
+    rate: [
+      'Tus respuestas: cuándo (hoy o ayer, parte del día), la puntuación 1-5, y el tamaño de la ola, la superficie, la gente y el comentario si los pusiste.',
+      'Tu comentario es privado: nunca se muestra en la app. Solo lo puede leer quien lleva la app, para detectar problemas y spam.',
+      'Los números de la previsión y la puntuación que mostraba la app para esa hora, para ver dónde se equivocó la previsión.',
+      'Más tarde, el tiempo que midieron las estaciones públicas cerca de la playa hacia esa hora (lluvia, viento, temperatura; datos abiertos del Meteocat), para que un día de lluvia con buenas olas no se aprenda como olas malas.',
+      'La versión de la app.',
+      'Un identificador aleatorio del dispositivo, creado en este teléfono. No está ligado a ti; sirve para limitar cada teléfono a 3 valoraciones al día y detectar spam.',
+      'Para que una misma red no envíe muchas valoraciones, la base de datos guarda durante 48 horas un código mezclado hecho a partir de tu dirección IP (no la dirección en sí, y no ligado a la valoración), y después lo borra.',
+      '“En la playa: sí”, solo si tocaste la comprobación de ubicación y el teléfono vio que estabas a menos de 3 km de la playa.',
+    ],
+    neverTitle: 'Qué no guardamos nunca',
+    never: [
+      'Tu ubicación. La comprobación de distancia se hace en el teléfono; la posición no se envía a ningún sitio.',
+      'Tu dirección IP, en nuestra base de datos.',
+      'Nada sobre ti si solo miras la previsión.',
+      'Cookies, ni ningún identificador para contar visitantes.',
+    ],
+    countTitle: 'Contar visitas',
+    count:
+      'Cada vez que se abre la app, suma 1 a un contador de ese día (uno para el navegador y otro para la app instalada), y 1 a otro cuando el navegador avisa de que se ha instalado la app. Solo se guardan los totales diarios: ninguna cookie, ningún identificador, nada guardado en el teléfono, nada que distinga una visita de otra.',
+    whoTitle: 'Quién lo ve',
+    who:
+      'Todo el mundo ve solo resúmenes, y solo cuando hay al menos 3 valoraciones: cuántas hay hoy, la puntuación mediana, el tamaño de ola y la gente más habituales, y la mediana diaria de los últimos 14 días (los días con menos de 3 valoraciones no se muestran). Los comentarios nunca se muestran en la app. Las valoraciones sueltas no se pueden leer, cambiar ni borrar desde la app, ni siquiera por quien las envió; solo las leen el entrenamiento de cada noche y el administrador de la app (para ocultar spam). Como cualquier web, los servicios que usamos (Supabase para la base de datos, y el alojamiento) pueden guardar registros técnicos breves de las peticiones.',
+    otherTitle: 'Otros servicios con los que habla el navegador',
+    other:
+      'Ninguno para la previsión: nuestro servidor pide los datos a Open-Meteo para cada playa, y la app descarga el resultado de esta misma web. OpenStreetMap, solo cuando abres el mapa: sus servidores envían las imágenes del mapa de la zona en pantalla y ven tu dirección IP. Google Fonts, para la letra de los números: también ve tu dirección IP. Cloudflare Turnstile, solo cuando envías una valoración: una comprobación invisible de que eres una persona y no un robot de spam (sin cookies, normalmente sin rompecabezas); Cloudflare ve tu dirección IP y algunos detalles del navegador para hacerla. Todo lo demás viene de la propia app o de nuestra base de datos (Supabase).',
+    phoneTitle: 'Guardado en este teléfono',
+    phone:
+      'La propia app y la última previsión, puntuaciones IA y resúmenes de valoraciones que cargó (para que se abra al instante y funcione sin conexión), las horas de tus últimas valoraciones (por el límite de 3 al día), el identificador del dispositivo, y tus spots favoritos, la opción lista/mapa, el idioma y los ajustes de “Tu surf” (nivel, tamaño máximo, lluvia; no se envían a ningún sitio). Borrar los datos de esta web, o quitar la app, lo borra todo.',
+    deviceId: 'Identificador del dispositivo:',
+    noId: 'aún ninguno (se crea la primera vez que valoras)',
+    forget: 'Olvidarlo',
+    forgetNote: 'Si lo olvidas, tu próxima valoración tendrá un identificador nuevo. Las valoraciones ya enviadas se quedan, sin nada que las ligue a ti.',
+    contact: (c) => ` Para borrar las valoraciones de este teléfono, envía el identificador de arriba a ${c}.`,
+    alertsTitle: 'Avisos de surf (solo si activas uno)',
+    alerts:
+      'Para enviar un aviso guardamos la dirección de avisos del navegador (un enlace largo y aleatorio de Google, Apple, Mozilla o Microsoft, que son quienes entregan la notificación), sus claves de cifrado, el spot y la puntuación que elegiste. Sin nombre, ubicación ni identificador del dispositivo. El texto del aviso pasa por ese servicio, cifrado. “Desactivar” lo borra al instante; también quitar la app, la próxima vez que se tendría que enviar un aviso.',
   },
 }
 

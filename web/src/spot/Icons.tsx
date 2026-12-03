@@ -22,6 +22,12 @@ export const IconCross = ({ className, size }: P) => (
 export const IconDash = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M5 10h10" /></svg>
 )
+export const IconMail = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><rect x="3" y="5" width="14" height="10.5" rx="1.5" /><path d="M3.5 6l6.5 5 6.5-5" /></svg>
+)
+export const IconCopy = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><rect x="7" y="7" width="9" height="9" rx="1.5" /><path d="M13 4.5H5.5A1.5 1.5 0 004 6v7.5" /></svg>
+)
 export const IconBell = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3" /></svg>
 )

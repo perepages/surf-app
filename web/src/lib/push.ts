@@ -8,6 +8,17 @@
 
 import { rpc, supabaseConfigured } from './supabase'
 
+/** An alert error the page can say in its own language (`code`); `message` stays English. */
+export class PushError extends Error {
+  readonly code: 'denied' | 'noPermission' | 'incomplete' | 'notReady' | 'save'
+  readonly detail: string
+  constructor(code: PushError['code'], message: string, detail = '') {
+    super(message)
+    this.code = code
+    this.detail = detail
+  }
+}
+
 const PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim() ?? ''
 const LOCAL_KEY = 'surf:alerts' // { spotId: minScore } as last confirmed by the database
 
@@ -72,7 +83,7 @@ const notOtherKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => {
 
 function subscribeArgs(sub: PushSubscription) {
   const json = sub.toJSON()
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) throw new Error('The browser gave an incomplete push subscription.')
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) throw new PushError('incomplete', 'The browser gave an incomplete push subscription.')
   return { p_endpoint: json.endpoint, p_p256dh: json.keys.p256dh, p_auth: json.keys.auth }
 }
 
@@ -80,7 +91,7 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   // The worker is registered after page load (main.tsx); wait for it, but not forever.
   return Promise.race([
     navigator.serviceWorker.ready,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The app isn’t fully installed yet. Reload and try again.')), 10_000)),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new PushError('notReady', 'The app isn’t fully installed yet. Reload and try again.')), 10_000)),
   ])
 }
 
@@ -97,11 +108,9 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 export async function enableAlert(spotId: string, minScore: number): Promise<void> {
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') {
-    throw new Error(
-      permission === 'denied'
-        ? 'Notifications are blocked for this app. Allow them in your phone’s settings, then try again.'
-        : 'No permission to send notifications.',
-    )
+    throw permission === 'denied'
+      ? new PushError('denied', 'Notifications are blocked for this app. Allow them in your phone’s settings, then try again.')
+      : new PushError('noPermission', 'No permission to send notifications.')
   }
   const reg = await registration()
   const key = keyBytes(PUBLIC_KEY)
@@ -121,7 +130,8 @@ export async function enableAlert(spotId: string, minScore: number): Promise<voi
     // other alerts to it, else they'd stay on the dead address and vanish at the next send.
     if (previous && previous !== args.p_endpoint) await moveAlerts(args, alerts, spotId)
   } catch (err) {
-    throw new Error(`Couldn’t save the alert (${err instanceof Error ? err.message : String(err)}). Try again in a moment.`)
+    const detail = err instanceof Error ? err.message : String(err)
+    throw new PushError('save', `Couldn’t save the alert (${detail}). Try again in a moment.`, detail)
   }
   writeLastEndpoint(args.p_endpoint)
   writeLocalAlerts(alerts)
