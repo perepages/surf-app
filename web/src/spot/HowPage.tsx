@@ -8,7 +8,7 @@ import { linkClick } from '../lib/route'
 import type { ScoreValue } from '../scoring/types'
 import { IconBell, IconSliders, IconStar } from './Icons'
 import { useLang } from './strings'
-import { TopBar } from './ui'
+import { InstallButton, TopBar } from './ui'
 
 const SCORES: ScoreValue[] = [1, 2, 3, 4, 5]
 // Sample hour grid: score, breaking height, hour, wind arrow (degrees) + its colour class.
@@ -264,6 +264,7 @@ export function HowPage() {
             </dl>
             <p className="text-stone2">{h.offline}</p>
             <p className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
+              <InstallButton variant="solid" />
               <a href="/" onClick={linkClick} className="inline-flex min-h-11 items-center rounded-[2px] bg-foam px-5 font-semibold text-[var(--on-solid)]">
                 {h.open}
               </a>
