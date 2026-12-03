@@ -1568,12 +1568,14 @@ Money
   at 375 px (light theme, no sideways scroll) and desktop (blue theme), no console errors; `tsc`,
   lint, build pass.
 - [x] Beach flyers (2026-12-03): `npm --prefix web run share-kit` now also writes
-  `web/share-kit/flyers/`: an A6 flyer (105 x 148 mm) per language (`flyer-a6-{ca,es,en}.pdf` +
-  `.png`) and a print sheet with 4 per A4 and dashed cut lines (`flyers-4-per-a4-{lang}.pdf`).
-  Goal: take a look first, so the QR opens the HOME page (`SITE_URL`), not `/rate` like the
-  poster. Headline "Val la pena entrar a l’aigua? / ¿Vale la pena entrar al agua? / Is it worth
-  paddling out?", the 5 spots, 3 points (beach waves/wind/rain/tide, learns from surfers,
-  free/no ads/no account), QR 31 mm, Open-Meteo credit. Not yet scanned with a phone.
+  `web/share-kit/flyers/`: an A6 flyer (105 x 148 mm) in Catalan and Spanish only (my choice)
+  (`flyer-a6-{ca,es}.pdf` + `.png`) and a print sheet with 4 per A4 and dashed cut lines
+  (`flyers-4-per-a4-{ca,es}.pdf`). Design "C, app preview" (picked from 5 drawn options): pale
+  page, headline "Val la pena entrar a l’aigua? / ¿Vale la pena entrar al agua?", a white card
+  with an EXAMPLE day at Vilanova (hourly score bars, "4/5 · Vés-hi a les 10h"; labelled
+  "Exemple il·lustratiu", values in `EXAMPLE_DAY`), the 5 beaches, QR 27 mm to the HOME page
+  (`SITE_URL`, not `/rate` like the poster), free/no ads/no account, Open-Meteo credit. Print at
+  100%. Not yet scanned with a phone.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

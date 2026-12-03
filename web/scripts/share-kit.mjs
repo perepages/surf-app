@@ -194,72 +194,80 @@ function posterHtml(qr) {
 
 
 // ---------- A6 flyer (105 x 148 mm) to hand out at the beach, 4 per A4 sheet. ----------
-// Goal: take a look at the app (QR = home page), then rate after a session. One per language.
+// Goal: take a look at the app (QR = home page), then rate after a session. Catalan + Spanish.
 const FLYER = {
   ca: {
     head: 'Val la pena entrar a l’aigua?',
-    sub: 'Una nota de l’1 al 5 per a cada hora a Vilanova, Sitges, Castelldefels, la Barceloneta i el Bogatell.',
-    points: ['Onades a la platja, vent, pluja i marea d’un cop d’ull', 'Aprèn dels surfistes: valora la teva sessió en 3 tocs', 'Gratis. Sense anuncis, sense compte.'],
+    card: 'Vilanova · avui',
+    badge: '4/5 · Vés-hi a les 10h',
+    cond: '0.6–0.9 m a la platja · terral suau · sense pluja',
+    body: 'Cada hora, a 5 platges: Vilanova, Sitges, Castelldefels, Barceloneta i Bogatell. Aprèn de les teves valoracions.',
     scan: 'Escaneja-ho amb la càmera',
+    free: 'Gratis · sense anuncis · sense compte',
+    example: 'Exemple il·lustratiu',
   },
   es: {
     head: '¿Vale la pena entrar al agua?',
-    sub: 'Una nota del 1 al 5 para cada hora en Vilanova, Sitges, Castelldefels, la Barceloneta y el Bogatell.',
-    points: ['Olas en la playa, viento, lluvia y marea de un vistazo', 'Aprende de los surfistas: valora tu sesión en 3 toques', 'Gratis. Sin anuncios, sin cuenta.'],
+    card: 'Vilanova · hoy',
+    badge: '4/5 · Ve a las 10h',
+    cond: '0.6–0.9 m en la playa · terral suave · sin lluvia',
+    body: 'Cada hora, en 5 playas: Vilanova, Sitges, Castelldefels, Barceloneta y Bogatell. Aprende de tus valoraciones.',
     scan: 'Escanéalo con la cámara',
-  },
-  en: {
-    head: 'Is it worth paddling out?',
-    sub: 'A 1 to 5 score for every hour at Vilanova, Sitges, Castelldefels, Barceloneta and Bogatell.',
-    points: ['Waves at the beach, wind, rain and tide at a glance', 'Learns from surfers: rate your session in 3 taps', 'Free. No ads, no account.'],
-    scan: 'Scan with your phone camera',
+    free: 'Gratis · sin anuncios · sin cuenta',
+    example: 'Ejemplo ilustrativo',
   },
 }
 const SITE_SHORT = SITE_URL.replace(/^https?:\/\//, '')
 
+/** The example day on the flyer: hour, 1-5 score (made up, labelled as an example). */
+const EXAMPLE_DAY = [[7, 1], [8, 2], [9, 3], [10, 4], [11, 4], [12, 3], [13, 3], [14, 2], [15, 2], [16, 3], [17, 2], [18, 1]]
+const FLYER_BG = '#d9e1e3' // the app's pale spot-page colour
+
 const FLYER_CSS = `
-  .fl { width:105mm; height:148mm; padding:6mm; background:#fff; color:${C.ink}; display:flex; flex-direction:column; overflow:hidden; position:relative; }
-  .fl .panel { border-radius:3.5mm; overflow:hidden; background:${C.abyss}; color:${C.foam}; position:relative; height:60mm; flex:none; }
-  .fl .panel .sea { position:absolute; left:0; right:0; bottom:0; height:17mm; }
-  .fl .panel .sea svg { width:100%; height:100%; display:block; }
-  .fl .panel .text { position:absolute; left:5mm; right:5mm; top:5mm; }
-  .fl .brand { font-size:3.3mm; letter-spacing:.16em; color:${C.glass}; }
-  .fl h1 { font-size:11.2mm; margin-top:2.5mm; line-height:1.1; }
-  .fl .chips { position:absolute; left:5mm; bottom:19.5mm; }
-  .fl .sub { margin-top:4.5mm; font-size:3.7mm; font-weight:700; line-height:1.25; }
-  .fl ul { margin-top:3mm; padding:0; list-style:none; font-size:3.25mm; line-height:1.3; display:flex; flex-direction:column; gap:1.4mm; }
-  .fl li { display:flex; gap:2mm; }
-  .fl li::before { content:''; flex:none; width:1.6mm; height:1.6mm; margin-top:1.2mm; border-radius:50%; background:${C.s[2]}; }
-  .fl .row { margin-top:auto; display:flex; gap:4.5mm; align-items:center; }
-  .fl .qr { width:31mm; height:31mm; flex:none; }
+  .fl { width:105mm; height:148mm; padding:6.5mm; background:${FLYER_BG}; color:${C.ink}; display:flex; flex-direction:column; overflow:hidden; }
+  .fl .brand { font-size:3.3mm; letter-spacing:.18em; }
+  .fl h1 { font-size:12.5mm; margin-top:2.5mm; line-height:1.08; }
+  .fl .card { margin-top:4mm; background:#fff; border-radius:3mm; padding:4mm; box-shadow:0 .6mm 2mm rgba(38,63,71,.15); }
+  .fl .top { display:flex; justify-content:space-between; align-items:baseline; gap:2mm; }
+  .fl .top .name { font-size:5.4mm; }
+  .fl .badge { font-size:4mm; background:${C.s[3]}; color:#102a26; padding:.6mm 2mm; border-radius:1mm; white-space:nowrap; }
+  .fl .bars { display:flex; align-items:flex-end; gap:1mm; height:24mm; margin-top:3mm; }
+  .fl .bar { flex:1; display:flex; flex-direction:column; align-items:center; gap:.8mm; }
+  .fl .bar div { width:100%; border-radius:.6mm; }
+  .fl .bar span { font-size:2.1mm; color:#5b7078; }
+  .fl .cond { margin-top:2.5mm; font-size:2.8mm; color:#4b6168; }
+  .fl .body { margin-top:4mm; font-size:3.3mm; line-height:1.35; }
+  .fl .row { margin-top:auto; display:flex; gap:4mm; align-items:center; }
+  .fl .qr { width:27mm; height:27mm; flex:none; }
   .fl .qr svg { width:100%; height:100%; display:block; }
-  .fl .scan { font-size:3.3mm; font-weight:700; line-height:1.25; }
-  .fl .url { margin-top:1.8mm; font-size:3.4mm; font-weight:700; word-break:break-all; }
-  .fl .credit { margin-top:3mm; font-size:2.2mm; color:#3d5560; }
+  .fl .scan, .fl .url { font-size:3.3mm; font-weight:700; }
+  .fl .url { margin-top:1.5mm; word-break:break-all; }
+  .fl .free { margin-top:1.5mm; font-size:2.8mm; }
+  .fl .credit { margin-top:2.5mm; font-size:2.2mm; color:#4b6168; }
 `
 
 function flyerBody(lang, qr) {
   const t = FLYER[lang]
+  const bars = EXAMPLE_DAY.map(([h, s]) => `<div class="bar"><div style="height:${4 + s * 3.4}mm; background:${C.s[s - 1]}"></div><span>${h}</span></div>`).join('')
   return `
   <div class="fl">
-    <div class="panel">
-      <div class="text">
-        <div class="display brand">MeridianSwell</div>
-        <h1 class="display">${t.head}</h1>
-      </div>
-      <div class="chips">${chips(17)}</div>
-      <div class="sea">${wave()}</div>
+    <div class="display brand">MeridianSwell</div>
+    <h1 class="display">${t.head}</h1>
+    <div class="card">
+      <div class="top"><span class="display name">${t.card}</span><span class="display badge">${t.badge}</span></div>
+      <div class="bars">${bars}</div>
+      <div class="cond">${t.cond}</div>
     </div>
-    <p class="sub">${t.sub}</p>
-    <ul>${t.points.map((x) => `<li><span>${x}</span></li>`).join('')}</ul>
+    <p class="body">${t.body}</p>
     <div class="row">
       <div class="qr">${qr}</div>
       <div>
         <div class="scan">${t.scan}</div>
         <div class="url">${SITE_SHORT}</div>
+        <div class="free">${t.free}</div>
       </div>
     </div>
-    <div class="credit">Weather data by Open-Meteo.com</div>
+    <div class="credit">Weather data by Open-Meteo.com · ${t.example}</div>
   </div>`
 }
 
@@ -291,7 +299,7 @@ pdf(poster, join(out, 'poster-a5.pdf'))
 shot(poster.replace('<style>', '<style>html{zoom:3}'), join(out, 'poster-a5.png'), 1677, 2382)
 
 // Flyers: QR to the home page (look first; the rating form is one tap from every spot).
-const qrSite = await QRCode.toString(SITE_URL, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: C.ink, light: '#ffffff' } })
+const qrSite = await QRCode.toString(SITE_URL, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: C.ink, light: FLYER_BG } })
 const flyers = join(out, 'flyers')
 mkdirSync(flyers, { recursive: true })
 for (const lang of Object.keys(FLYER)) {
@@ -302,4 +310,4 @@ for (const lang of Object.keys(FLYER)) {
 }
 
 console.log(`Share kit for ${RATE_URL}:\n  public/og.png\n  share-kit/poster-a5.pdf, poster-a5.png, share-square.png, share-story.png, qr-rate.svg, qr-rate.png
-  share-kit/flyers/ (A6 flyer + 4-per-A4 sheet, CA/ES/EN; QR = ${SITE_URL})`)
+  share-kit/flyers/ (A6 flyer + 4-per-A4 sheet, CA/ES; QR = ${SITE_URL})`)
