@@ -1480,8 +1480,7 @@ Money
   Still to check: home page recomputes ~1200 scores per minute (measure); top bar at 320 px;
   Safari < 16.4 lacks `color-mix`; Open-Meteo weighted calls ~15% higher (22 days).
   Known, not fixed: GitHub secret `VAPID_SUBJECT` still says isitworthsurf (works);
-  `surfwithai.vercel.app` answers 404; chart, privacy page, physics reasons/warnings and push
-  errors are English only; phone hero details exist twice in the page (one hidden); the
+  `surfwithai.vercel.app` answers 404; phone hero details exist twice in the page (one hidden); the
   phone spots menu doesn't move focus into the list; `designs/` not committed (local only).
 - [x] Saved data as columns (2026-11-30, released in 0.10.1): the phone's saved
   forecasts repeated all 24 field names for every hour. `lib/forecast.ts` `packHours` (reverse of
@@ -1540,6 +1539,34 @@ Money
   app at 375 + 1280 px with a faked install event and a faked iPhone (Android steps, iPhone
   steps, dialog called, ✕ remembered, no sideways scroll); `tsc`, lint, build, `csp:smoke` pass.
   Not tried on a real phone (the real event only fires on the live https site).
+- [x] Step 58 (2026-12-03): the last English-only parts of the app now follow CA / ES / EN. Not
+  released.
+  - Safety warnings, "why the waves are messy" and the wetsuit tip: `physics.ts` keeps its English
+    text (parity with `jobs/physics.py`) and now also returns the numbers (`Warning.mm/height/
+    limit`, `PhysicsResult.messInfo`); `spot/physText.ts` writes the sentence in the page language
+    (`t.phys`; Catalan says "de l’E"). Also fixes "from the another direction" on screen.
+  - "Forecast vs surfers" / "Who called it?" chart (`t.chart`, weekdays in the page language),
+    privacy page (`t.privacy`, also mentions the saved language), alert errors (`PushError` with
+    a code in `lib/push.ts`, `t.pushErr`), footer links (`t.nav.privacy`).
+  - Still English: the AI model's reason (written by `jobs/reasons.py` into `predictions.reason`;
+    no AI model is active yet, so nobody sees it today; translating it needs the job to store the
+    parts, e.g. a new column) and the required "Weather data by Open-Meteo.com" credit.
+  - `/rate` without a forecast (open item): not changed. The database refuses a community rating
+    without `forecast_shown` (the forecast you saw), and "Try again" on the error screen already
+    opens the form once the forecast loads. Letting people rate with no forecast needs my
+    decision (store `{kind: 'no_forecast'}` + training must skip it).
+  - Checked in the dev app: privacy page in ES, spot page in CA (chart, wetsuit, footer), warning /
+    messy-waves sentences in all 3 languages with made-up numbers, no new console errors. `tsc`,
+    lint (old warnings only), build, physics parity 400/400 pass. Not checked on a real phone.
+- [x] Contact address + new footer (2026-12-03, not released): `CONTACT_EMAIL` in
+  `web/src/lib/site.ts` = `infopagesworkbench@gmail.com` (a separate inbox for my projects, my
+  personal mail is only its recovery address). Shown on the privacy page (rating removal, fills the
+  old empty `CONTACT`), a "Contact" section on About (questions, ideas, spot or rating removal =
+  the spot-removal channel from the Principles until a form exists) and the new footer
+  (`components/SiteFooter.tsx`: wordmark + tagline | Contact with the address as a mailto button +
+  Copy | Pages: How to use, About, Privacy | Open-Meteo credit; CA/ES/EN `t.footer`). Checked
+  at 375 px (light theme, no sideways scroll) and desktop (blue theme), no console errors; `tsc`,
+  lint, build pass.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on
@@ -1552,7 +1579,7 @@ Money
 - Castelldefels YouTube live stream (Escola Garbí sailing school, "17 Nudos" channel,
   `oe5GPi_C7Go`, 1280x720, live): fine to embed with YouTube's player (youtube-nocookie) in the
   app; grabbing frames would break YouTube's terms. Not built yet.
-- [ ] Before printing posters: fill `CONTACT` in `PrivacyPage.tsx` and scan the QR with a phone
+- [ ] Before printing posters: scan the QR with a phone (contact address filled 2026-12-03)
   (the main address is `meridianswell.vercel.app` since 0.8.0; share kit re-run for it).
 - [x] Step 23 (2026-11-22): laptop footprint check (nothing deleted).
   - No scheduled task, Startup entry or Run key for the old `run_all.py` (it was never
@@ -1584,7 +1611,7 @@ Money
   - No trust score per device and no weighting of ratings by agreement with buoy/wind
     (`train.py` weights only by source / `near_beach`).
   - No private ratings (every community rating feeds the public summaries).
-  - No spot-removal request form (and `CONTACT` in `PrivacyPage.tsx` is empty).
+  - No spot-removal request form (the contact address on About / footer covers it for now).
   - No surf etiquette / local rules section on spot pages.
   - No crowd forecast by hour yet (the list only shows today's reported crowd).
   - Surf alerts are already personal and opt-in; the 5 spots are all well-known public spots.
@@ -1593,7 +1620,6 @@ Money
   - `/rate` opens the form only once the forecast has loaded; if the forecast file fails and
     there's no saved copy, the error screen shows and the form doesn't open.
   - Anyone with the public key can call `count_event` and inflate visits/installs.
-  - Fill in `CONTACT` in `PrivacyPage.tsx` before going public.
   - Comments are private now, but there's no way to read them except /admin and the SQL editor.
   - A rating send that times out may still have been saved; sending again can duplicate it
     (the 3/day limit caps this). Training should de-duplicate same device + surfed_at.

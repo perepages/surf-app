@@ -4,21 +4,33 @@ import { useReducedMotion } from 'framer-motion'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent'
 import { averageMiss, type ChartRow } from '../lib/chartData'
-import { learnedFrom, type ModelInfo } from '../lib/modelInfo'
+import type { ModelInfo } from '../lib/modelInfo'
+import { useLang, type Strings } from '../spot/strings'
 
 // Series colours, validated for the dark surface with the dataviz palette checker
 // (lightness band, chroma, colour-blind separation, contrast). Each series also has its own
 // line style, so identity never depends on colour alone.
 const SERIES = [
-  { key: 'simple', name: 'Physics rules', color: '#4a8fe0', dash: '6 4', dot: false },
-  { key: 'ai', name: 'AI score', color: '#b88310', dash: undefined, dot: false },
-  { key: 'surfers', name: 'Surfers', color: '#1ca88a', dash: undefined, dot: true },
+  { key: 'simple', color: '#4a8fe0', dash: '6 4', dot: false },
+  { key: 'ai', color: '#b88310', dash: undefined, dot: false },
+  { key: 'surfers', color: '#1ca88a', dash: undefined, dot: true },
 ] as const
+type SeriesKey = (typeof SERIES)[number]['key']
+const seriesName = (t: Strings, k: SeriesKey) => (k === 'simple' ? t.chart.rules : k === 'ai' ? t.chart.ai : t.chart.surfers)
+
+/** "Fri 21" in the page language (rows carry the day as YYYY-MM-DD). */
+const dayLabel = (locale: string, day: string) => {
+  const d = new Date(`${day}T12:00:00Z`)
+  return `${new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(d)} ${d.getUTCDate()}`
+}
 
 const fmt = (x: number | null | undefined) => (x == null ? '–' : x.toFixed(1))
 
-export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; model?: ModelInfo | null }) {
+export default function ForecastVsSurfers({ rows: given, model }: { rows: ChartRow[]; model?: ModelInfo | null }) {
   const reduce = useReducedMotion()
+  const [, t] = useLang()
+  const c = t.chart
+  const rows = given.map((r) => ({ ...r, label: dayLabel(t.locale, r.day) }))
   const hasAi = rows.some((r) => r.ai != null)
   const hasSurfers = rows.some((r) => r.surfers != null)
   const shown = SERIES.filter((s) => s.key !== 'ai' || hasAi)
@@ -28,38 +40,36 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
   return (
     <section aria-labelledby="fvs-title" className="mx-4 rounded-3xl border border-line bg-card px-6 py-5 sm:mx-8">
       <h2 id="fvs-title" className="font-display text-[26px] font-extrabold">
-        {model?.active ? 'Who called it?' : 'Forecast vs surfers'}
+        {model?.active ? c.titleWho : c.titleVs}
       </h2>
-      <p className="mt-1 max-w-[60ch] text-sm text-mist">
-        Last {rows.length} days. Where the lines split, the forecast was wrong.
-      </p>
+      <p className="mt-1 max-w-[60ch] text-sm text-mist">{c.intro(rows.length)}</p>
 
       {/* Headline: how far off each score was, on days people rated. */}
       {simpleMiss && (
         <p className="mt-3 max-w-[60ch]">
-          The physics rules were off by <strong className="tabular-nums">{simpleMiss.miss.toFixed(1)}</strong> on average
+          {c.offA} <strong className="tabular-nums">{simpleMiss.miss.toFixed(1)}</strong> {c.offB}
           {aiMiss ? (
             <>
-              , the AI score by <strong className="tabular-nums">{aiMiss.miss.toFixed(1)}</strong>
+              {c.aiBy} <strong className="tabular-nums">{aiMiss.miss.toFixed(1)}</strong>
             </>
           ) : null}{' '}
-          ({simpleMiss.days} {simpleMiss.days === 1 ? 'day' : 'days'} with ratings).
+          {c.withRatings(simpleMiss.days)}
         </p>
       )}
 
-      {model?.active && <AiVsForecast model={model} />}
+      {model?.active && <AiVsForecast model={model} t={t} />}
 
       {/* Legend: always present, with each series' line style. */}
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legend">
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label={c.legend}>
         {shown.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
             <Swatch color={s.color} dash={s.dash} dot={s.dot} />
-            {s.name}
+            {seriesName(t, s.key)}
           </li>
         ))}
       </ul>
 
-      <div className="mt-2 h-56 w-full" role="img" aria-label="Line chart of daily physics-rules score, AI score and surfer rating; the same numbers are in the table below.">
+      <div className="mt-2 h-56 w-full" role="img" aria-label={c.aria}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" strokeOpacity={0.8} />
@@ -72,12 +82,12 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
               minTickGap={16}
             />
             <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fill: 'var(--muted)', fontSize: 11 }} tickLine={false} axisLine={false} />
-            <Tooltip content={ChartTooltip} cursor={{ stroke: 'var(--muted)', strokeWidth: 1 }} />
+            <Tooltip content={(props) => <ChartTooltip {...props} t={t} />} cursor={{ stroke: 'var(--muted)', strokeWidth: 1 }} />
             {shown.map((s) => (
               <Line
                 key={s.key}
                 dataKey={s.key}
-                name={s.name}
+                name={seriesName(t, s.key)}
                 type="monotone"
                 stroke={s.color}
                 strokeWidth={2}
@@ -94,20 +104,20 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
       </div>
 
       {!hasSurfers && (
-        <p className="mt-2 text-sm text-mist">No surfer ratings in the last {rows.length} days yet, so there’s nothing to compare against.</p>
+        <p className="mt-2 text-sm text-mist">{c.noSurfers(rows.length)}</p>
       )}
-      {!hasAi && <p className="mt-2 text-sm text-mist">The AI score appears here once a model has been trained on enough ratings.</p>}
+      {!hasAi && <p className="mt-2 text-sm text-mist">{c.noAi}</p>}
 
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-mist hover:text-foam">Show as a table</summary>
+        <summary className="cursor-pointer text-mist hover:text-foam">{c.table}</summary>
         <table className="mt-2 w-full max-w-md tabular-nums">
           <thead className="text-left text-mist">
             <tr>
-              <th className="py-1 font-normal">Day</th>
-              <th className="py-1 text-right font-normal">Rules</th>
-              {hasAi && <th className="py-1 text-right font-normal">AI</th>}
-              <th className="py-1 text-right font-normal">Surfers</th>
-              <th className="py-1 text-right font-normal">Reports</th>
+              <th className="py-1 font-normal">{c.colDay}</th>
+              <th className="py-1 text-right font-normal">{c.colRules}</th>
+              {hasAi && <th className="py-1 text-right font-normal">{c.colAi}</th>}
+              <th className="py-1 text-right font-normal">{c.colSurfers}</th>
+              <th className="py-1 text-right font-normal">{c.colReports}</th>
             </tr>
           </thead>
           <tbody>
@@ -127,20 +137,18 @@ export default function ForecastVsSurfers({ rows, model }: { rows: ChartRow[]; m
   )
 }
 
-const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`
-
 /**
  * Per rated hour (not per day): was the AI score or the raw forecast closer to what the surfer
  * said? Counted by the database (spot_model_info), as the app shows the scores (whole 1-5).
  */
-function AiVsForecast({ model }: { model: ModelInfo }) {
+function AiVsForecast({ model, t }: { model: ModelInfo; t: Strings }) {
+  const c = t.chart
   const { compared, aiCloser, simpleCloser, days } = model
   const same = Math.max(0, compared - aiCloser - simpleCloser)
-  const learned = learnedFrom(model)
   const parts = [
-    { n: aiCloser, label: 'AI closer', color: SERIES[1].color },
-    { n: same, label: 'Same', color: 'var(--line)' },
-    { n: simpleCloser, label: 'Rules closer', color: SERIES[0].color },
+    { n: aiCloser, label: c.aiCloser, color: SERIES[1].color },
+    { n: same, label: c.same, color: 'var(--line)' },
+    { n: simpleCloser, label: c.rulesCloser, color: SERIES[0].color },
   ].filter((p) => p.n > 0)
 
   return (
@@ -151,23 +159,18 @@ function AiVsForecast({ model }: { model: ModelInfo }) {
           <div className="mb-3 grid grid-cols-3 gap-2">
             <div className="flex flex-col">
               <span className="font-display text-5xl leading-none font-black tabular-nums text-accent">{aiCloser}</span>
-              <span className="text-xs text-mist">AI closer</span>
+              <span className="text-xs text-mist">{c.aiCloser}</span>
             </div>
             <div className="flex flex-col">
               <span className="font-display text-5xl leading-none font-black tabular-nums text-foam">{simpleCloser}</span>
-              <span className="text-xs text-mist">Forecast closer</span>
+              <span className="text-xs text-mist">{c.forecastCloser}</span>
             </div>
             <div className="flex flex-col">
               <span className="font-display text-5xl leading-none font-black tabular-nums text-mist">{same}</span>
-              <span className="text-xs text-mist">Same</span>
+              <span className="text-xs text-mist">{c.same}</span>
             </div>
           </div>
-          <p>
-            On <strong className="tabular-nums">{compared}</strong> rated {compared === 1 ? 'hour' : 'hours'} in the last{' '}
-            {days} days, the AI was closer to what surfers said <strong className="tabular-nums">{times(aiCloser)}</strong>,
-            the rules alone <strong className="tabular-nums">{times(simpleCloser)}</strong>
-            {same > 0 ? <> (equally close {times(same)})</> : null}.
-          </p>
+          <p>{c.scoreboard(compared, days, aiCloser, simpleCloser, same)}</p>
           {/* One bar, split by who was closer; a 2px gap between segments, labels below. */}
           <div className="mt-2 flex h-2 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden>
             {parts.map((p) => (
@@ -184,18 +187,14 @@ function AiVsForecast({ model }: { model: ModelInfo }) {
           </ul>
         </>
       ) : (
-        <p className="text-sm text-mist">No rated hours with an AI score in the last {days} days yet.</p>
+        <p className="text-sm text-mist">{c.noAiHours(days)}</p>
       )}
-      {learned && (
-        <p className="mt-2 text-sm text-mist">
-          The AI score has {learned.charAt(0).toLowerCase() + learned.slice(1)} so far. Every rating helps it.
-        </p>
-      )}
+      <p className="mt-2 text-sm text-mist">{c.learnedLine(model.nRatings ?? null, model.scope === 'general' ? (model.nSpots ?? null) : null)}</p>
     </div>
   )
 }
 
-function ChartTooltip({ active, payload, label }: TooltipContentProps<ValueType, NameType>) {
+function ChartTooltip({ active, payload, label, t }: TooltipContentProps<ValueType, NameType> & { t: Strings }) {
   if (!active || !payload?.length) return null
   const row = payload[0].payload as ChartRow
   return (
@@ -204,12 +203,12 @@ function ChartTooltip({ active, payload, label }: TooltipContentProps<ValueType,
       {SERIES.filter((s) => s.key !== 'ai' || row.ai != null).map((s) => (
         <p key={s.key} className="flex items-center gap-2 tabular-nums">
           <Swatch color={s.color} dash={s.dash} dot={s.dot} />
-          <span className="text-mist">{s.name}</span>
+          <span className="text-mist">{seriesName(t, s.key)}</span>
           <span className="ml-auto pl-3">{fmt(row[s.key])}</span>
         </p>
       ))}
       <p className="mt-1 text-xs text-mist">
-        {row.reports ? `${row.reports} ${row.reports === 1 ? 'report' : 'reports'}` : 'No reports'}
+        {t.chart.reports(row.reports)}
       </p>
     </div>
   )

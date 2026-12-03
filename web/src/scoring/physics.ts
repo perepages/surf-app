@@ -25,6 +25,20 @@ export interface Warning {
   skip: boolean
   /** The verdict is at most this (too big for your level). */
   cap?: number
+  /** Numbers in the text, so the page can say it in another language: rain (mm) or height + limit (m). */
+  mm?: number
+  height?: number
+  limit?: number
+}
+
+/** What the "messy waves" sentence is about, for the page to say it in its own language. */
+export interface MessInfo {
+  kind: 'against' | 'wind' | 'crossing'
+  part: 'swell' | 'secondary_swell' | 'wind'
+  /** Compass point the other train comes from, or null = unknown. */
+  from: string | null
+  main: string
+  angle: number
 }
 
 export interface Features {
@@ -63,6 +77,8 @@ export interface PhysicsResult {
   reason: string
   /** "Secondary swell from the SE is crossing …", or null. */
   mess: string | null
+  /** The same as `mess`, as parts (null when `mess` is null). */
+  messInfo: MessInfo | null
   warnings: Warning[]
   wetsuit: string | null
   /** Comfort causes for the UI: rain / drizzle / cold_air / cold_water. */
@@ -416,6 +432,7 @@ function safety(f: Features, prefs?: Prefs | null): Warning[] {
     out.push({
       kind: 'water_quality',
       skip: false,
+      mm: f.rainMax24h72h!,
       text: `${fmt(f.rainMax24h72h!, 0)} mm of rain in a day recently: water near drains and river mouths may be polluted for 2-3 days`,
     })
   }
@@ -425,7 +442,7 @@ function safety(f: Features, prefs?: Prefs | null): Warning[] {
   }
   const limit = sizeLimit(prefs)
   if (limit != null && hb > limit) {
-    out.push({ kind: 'too_big', skip: false, cap: hb > TOO_BIG_SKIP_RATIO * limit ? 1 : TOO_BIG_CAP, text: `Waves around ${fmt(hb, 1)} m: above your limit of ${fmt(limit, 1)} m` })
+    out.push({ kind: 'too_big', skip: false, cap: hb > TOO_BIG_SKIP_RATIO * limit ? 1 : TOO_BIG_CAP, height: hb, limit, text: `Waves around ${fmt(hb, 1)} m: above your limit of ${fmt(limit, 1)} m` })
   }
   return out
 }
@@ -443,18 +460,26 @@ function windWords(f: Features): string {
   return `${fmt(ws, 0)} km/h ${kind}`
 }
 
-export function messText(h: HourConditions, spot: PhysicsSpot): string | null {
+export function messInfo(h: HourConditions, spot: PhysicsSpot): MessInfo | null {
   const m = mix(trains(h, spot))
   if (!m.main || m.main.direction == null) return null
   const worst = m.others
     .filter((o) => o.weight > 0)
     .reduce<Other | null>((b, o) => (!b || o.share * o.weight > b.share * b.weight ? o : b), null)
   if (!worst || worst.share * worst.weight < 0.15) return null
-  const mainDir = compass(m.main.direction)
-  const what = TRAIN_NAMES[worst.part]
-  const from = worst.direction != null ? compass(worst.direction) : 'another direction'
-  if (worst.weight >= 1) return `${what} from the ${from} is running against the main ${mainDir} swell: bumpy faces, sets break unpredictably`
-  if (worst.part === 'wind') return `Wind waves from the ${from} on top of the ${mainDir} swell: choppy surface`
+  const kind = worst.weight >= 1 ? 'against' : worst.part === 'wind' ? 'wind' : 'crossing'
+  return { kind, part: worst.part, from: worst.direction != null ? compass(worst.direction) : null, main: compass(m.main.direction), angle: worst.angle }
+}
+
+export function messText(h: HourConditions, spot: PhysicsSpot): string | null {
+  const info = messInfo(h, spot)
+  if (!info) return null
+  const mainDir = info.main
+  const what = TRAIN_NAMES[info.part]
+  const from = info.from ?? 'another direction'
+  const worst = { angle: info.angle }
+  if (info.kind === 'against') return `${what} from the ${from} is running against the main ${mainDir} swell: bumpy faces, sets break unpredictably`
+  if (info.kind === 'wind') return `Wind waves from the ${from} on top of the ${mainDir} swell: choppy surface`
   return `${what} from the ${from} is crossing the main ${mainDir} swell at ${fmt(worst.angle, 0)}°: peaky and inconsistent`
 }
 
@@ -501,6 +526,7 @@ export function evaluate(h: HourConditions, spot: PhysicsSpot, series?: Series, 
   let verdict = clamp(overall - COMFORT_WEIGHT * (5 - comfort))
   for (const x of flags) verdict = Math.min(verdict, x.cap ?? 5)
   if (f.daylight === false || flags.some((x) => x.skip)) verdict = 1
+  const showMess = waves >= 1.5 && messPoints(f) >= MESS_SHOWN_FROM
   return {
     waves: r2(waves),
     shape: r2(shape),
@@ -508,7 +534,8 @@ export function evaluate(h: HourConditions, spot: PhysicsSpot, series?: Series, 
     comfort: r2(comfort),
     verdict: r2(verdict),
     reason: reason(f, h, spot, flags, cparts, waves, shape),
-    mess: waves >= 1.5 && messPoints(f) >= MESS_SHOWN_FROM ? messText(h, spot) : null,
+    mess: showMess ? messText(h, spot) : null,
+    messInfo: showMess ? messInfo(h, spot) : null,
     warnings: flags,
     wetsuit: wetsuit(f.seaSurfaceTemperature),
     comfortCauses: cparts.map(([k]) => k),

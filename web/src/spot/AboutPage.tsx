@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { linkClick } from '../lib/route'
+import { CONTACT_EMAIL } from '../lib/site'
 import { useLang } from './strings'
 import { TopBar } from './ui'
 
@@ -40,6 +41,15 @@ export function AboutPage() {
                 </li>
               ))}
             </ul>
+          </section>
+          <section>
+            <h2 className="font-display text-[30px] leading-none font-extrabold uppercase">{a.contactTitle}</h2>
+            <p className="mt-4 leading-relaxed text-stone2">
+              {a.contact}{' '}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="break-all text-foam underline underline-offset-4 hover:text-accent">
+                {CONTACT_EMAIL}
+              </a>
+            </p>
           </section>
           <section>
             <h2 className="font-display text-[30px] leading-none font-extrabold uppercase">{a.creditsTitle}</h2>

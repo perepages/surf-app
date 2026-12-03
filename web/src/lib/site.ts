@@ -3,6 +3,9 @@
 // `npm run share-kit` again and reprint the poster.
 export const SITE_URL = 'https://meridianswell.vercel.app'
 
+/** Public contact address (privacy page, About, footer): rating removal, spot removal, anything else. */
+export const CONTACT_EMAIL = 'infopagesworkbench@gmail.com'
+
 /** Short link on posters and in shared messages: opens the app with the rating form up. */
 export const RATE_URL = `${SITE_URL}/rate`
 

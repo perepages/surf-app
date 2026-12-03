@@ -1,6 +1,7 @@
 import { LazyMotion, MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { ErrorBoundary, SectionFailed } from './components/ErrorBoundary'
+import { SiteFooter } from './components/SiteFooter'
 import { useModelInfo } from './lib/modelInfo'
 import { useReports } from './lib/reports'
 import { linkClick, spotPath, useRoute } from './lib/route'
@@ -85,20 +86,7 @@ export default function App() {
         <SpotPage key={route.spotId} spotId={route.spotId} now={now} online={online} />
       )}
 
-      <footer className="mt-auto flex flex-wrap gap-x-4 gap-y-1 px-4 pt-10 pb-6 text-xs whitespace-nowrap text-mist sm:px-10">
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foam">
-          Weather data by Open-Meteo.com
-        </a>
-        <a href="#how" className="underline underline-offset-2 hover:text-foam">
-          How to use
-        </a>
-        <a href="#about" className="underline underline-offset-2 hover:text-foam">
-          About
-        </a>
-        <a href="#privacy" className="underline underline-offset-2 hover:text-foam">
-          Privacy
-        </a>
-      </footer>
+      <SiteFooter />
     </div>
     </MotionConfig>
     </LazyMotion>

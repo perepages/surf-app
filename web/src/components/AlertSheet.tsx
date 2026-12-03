@@ -4,7 +4,7 @@
 import { AnimatePresence, m } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { SCORE_WORD, ScoreBadge } from './ScoreChip'
-import { disableAlert, enableAlert, isIos, pushSupport, type PushSupport } from '../lib/push'
+import { disableAlert, enableAlert, isIos, PushError, pushSupport, type PushSupport } from '../lib/push'
 import type { ScoreValue } from '../scoring/types'
 import { useLang, type Strings } from '../spot/strings'
 
@@ -23,6 +23,15 @@ export function AlertSheet(props: Props) {
 }
 
 const CHOICES: ScoreValue[] = [3, 4, 5]
+
+/** The error in the page language when push.ts says what it was; else the browser's message. */
+function errorText(page: Strings, err: unknown): string {
+  if (err instanceof PushError) {
+    const e = page.pushErr
+    return err.code === 'save' ? e.save(err.detail) : e[err.code]
+  }
+  return err instanceof Error ? err.message : String(err)
+}
 
 type Status = { kind: 'idle' } | { kind: 'busy' } | { kind: 'error'; message: string } | { kind: 'done'; text: string }
 
@@ -55,7 +64,7 @@ function Sheet({ onClose, spotId, town, current, onChanged }: Props) {
       onChanged(min)
       setStatus({ kind: 'done', text: t.doneOn(town, min) })
     } catch (err) {
-      setStatus({ kind: 'error', message: err instanceof Error ? err.message : String(err) })
+      setStatus({ kind: 'error', message: errorText(page, err) })
     }
   }
   const turnOff = async () => {
@@ -65,7 +74,7 @@ function Sheet({ onClose, spotId, town, current, onChanged }: Props) {
       onChanged(null)
       setStatus({ kind: 'done', text: t.doneOff(town) })
     } catch (err) {
-      setStatus({ kind: 'error', message: err instanceof Error ? err.message : String(err) })
+      setStatus({ kind: 'error', message: errorText(page, err) })
     }
   }
 
