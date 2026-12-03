@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import QRCode from 'qrcode'
-import { RATE_URL } from '../src/lib/site.ts'
+import { RATE_URL, SITE_URL } from '../src/lib/site.ts'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const out = join(web, 'share-kit')
@@ -192,6 +192,92 @@ function posterHtml(qr) {
     <footer><span>Every rating teaches the forecast what "good" means here.</span><span>Weather data by Open-Meteo.com</span></footer>`)
 }
 
+
+// ---------- A6 flyer (105 x 148 mm) to hand out at the beach, 4 per A4 sheet. ----------
+// Goal: take a look at the app (QR = home page), then rate after a session. One per language.
+const FLYER = {
+  ca: {
+    head: 'Val la pena entrar a l’aigua?',
+    sub: 'Una nota de l’1 al 5 per a cada hora a Vilanova, Sitges, Castelldefels, la Barceloneta i el Bogatell.',
+    points: ['Onades a la platja, vent, pluja i marea d’un cop d’ull', 'Aprèn dels surfistes: valora la teva sessió en 3 tocs', 'Gratis. Sense anuncis, sense compte.'],
+    scan: 'Escaneja-ho amb la càmera',
+  },
+  es: {
+    head: '¿Vale la pena entrar al agua?',
+    sub: 'Una nota del 1 al 5 para cada hora en Vilanova, Sitges, Castelldefels, la Barceloneta y el Bogatell.',
+    points: ['Olas en la playa, viento, lluvia y marea de un vistazo', 'Aprende de los surfistas: valora tu sesión en 3 toques', 'Gratis. Sin anuncios, sin cuenta.'],
+    scan: 'Escanéalo con la cámara',
+  },
+  en: {
+    head: 'Is it worth paddling out?',
+    sub: 'A 1 to 5 score for every hour at Vilanova, Sitges, Castelldefels, Barceloneta and Bogatell.',
+    points: ['Waves at the beach, wind, rain and tide at a glance', 'Learns from surfers: rate your session in 3 taps', 'Free. No ads, no account.'],
+    scan: 'Scan with your phone camera',
+  },
+}
+const SITE_SHORT = SITE_URL.replace(/^https?:\/\//, '')
+
+const FLYER_CSS = `
+  .fl { width:105mm; height:148mm; padding:6mm; background:#fff; color:${C.ink}; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .fl .panel { border-radius:3.5mm; overflow:hidden; background:${C.abyss}; color:${C.foam}; position:relative; height:60mm; flex:none; }
+  .fl .panel .sea { position:absolute; left:0; right:0; bottom:0; height:17mm; }
+  .fl .panel .sea svg { width:100%; height:100%; display:block; }
+  .fl .panel .text { position:absolute; left:5mm; right:5mm; top:5mm; }
+  .fl .brand { font-size:3.3mm; letter-spacing:.16em; color:${C.glass}; }
+  .fl h1 { font-size:11.2mm; margin-top:2.5mm; line-height:1.1; }
+  .fl .chips { position:absolute; left:5mm; bottom:19.5mm; }
+  .fl .sub { margin-top:4.5mm; font-size:3.7mm; font-weight:700; line-height:1.25; }
+  .fl ul { margin-top:3mm; padding:0; list-style:none; font-size:3.25mm; line-height:1.3; display:flex; flex-direction:column; gap:1.4mm; }
+  .fl li { display:flex; gap:2mm; }
+  .fl li::before { content:''; flex:none; width:1.6mm; height:1.6mm; margin-top:1.2mm; border-radius:50%; background:${C.s[2]}; }
+  .fl .row { margin-top:auto; display:flex; gap:4.5mm; align-items:center; }
+  .fl .qr { width:31mm; height:31mm; flex:none; }
+  .fl .qr svg { width:100%; height:100%; display:block; }
+  .fl .scan { font-size:3.3mm; font-weight:700; line-height:1.25; }
+  .fl .url { margin-top:1.8mm; font-size:3.4mm; font-weight:700; word-break:break-all; }
+  .fl .credit { margin-top:3mm; font-size:2.2mm; color:#3d5560; }
+`
+
+function flyerBody(lang, qr) {
+  const t = FLYER[lang]
+  return `
+  <div class="fl">
+    <div class="panel">
+      <div class="text">
+        <div class="display brand">MeridianSwell</div>
+        <h1 class="display">${t.head}</h1>
+      </div>
+      <div class="chips">${chips(17)}</div>
+      <div class="sea">${wave()}</div>
+    </div>
+    <p class="sub">${t.sub}</p>
+    <ul>${t.points.map((x) => `<li><span>${x}</span></li>`).join('')}</ul>
+    <div class="row">
+      <div class="qr">${qr}</div>
+      <div>
+        <div class="scan">${t.scan}</div>
+        <div class="url">${SITE_SHORT}</div>
+      </div>
+    </div>
+    <div class="credit">Weather data by Open-Meteo.com</div>
+  </div>`
+}
+
+const flyerHtml = (lang, qr) =>
+  doc(`@page { size: 105mm 148mm; margin: 0; } html, body { width:105mm; height:148mm; } ${FLYER_CSS}`, flyerBody(lang, qr)).replace('lang="en"', `lang="${lang}"`)
+
+/** Four flyers on one A4 page (2 x 2 = 210 x 296 mm), thin grey cut lines between them. */
+const flyerSheetHtml = (lang, qr) =>
+  doc(`
+    @page { size: 210mm 297mm; margin: 0; }
+    html, body { width:210mm; height:297mm; }
+    .sheet { display:grid; grid-template-columns:105mm 105mm; grid-template-rows:148mm 148mm; position:relative; }
+    .cut-v { position:absolute; left:105mm; top:0; bottom:0; border-left:0.2mm dashed #b8c4c8; }
+    .cut-h { position:absolute; top:148mm; left:0; right:0; border-top:0.2mm dashed #b8c4c8; }
+    ${FLYER_CSS}`,
+  `<div class="sheet">${[0, 1, 2, 3].map(() => flyerBody(lang, qr)).join('')}<div class="cut-v"></div><div class="cut-h"></div></div>`,
+  ).replace('lang="en"', `lang="${lang}"`)
+
 const qrDark = await qrSvg(C.ink, '#ffffff')
 writeFileSync(join(out, 'qr-rate.svg'), qrDark)
 await QRCode.toFile(join(out, 'qr-rate.png'), RATE_URL, { errorCorrectionLevel: 'M', margin: 4, width: 1200, color: { dark: C.ink, light: '#ffffff' } })
@@ -204,4 +290,16 @@ pdf(poster, join(out, 'poster-a5.pdf'))
 // 148 x 210 mm at 96 px/in = 559 x 794 px; the PNG copy is drawn at 3x (about 200 dpi).
 shot(poster.replace('<style>', '<style>html{zoom:3}'), join(out, 'poster-a5.png'), 1677, 2382)
 
-console.log(`Share kit for ${RATE_URL}:\n  public/og.png\n  share-kit/poster-a5.pdf, poster-a5.png, share-square.png, share-story.png, qr-rate.svg, qr-rate.png`)
+// Flyers: QR to the home page (look first; the rating form is one tap from every spot).
+const qrSite = await QRCode.toString(SITE_URL, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: C.ink, light: '#ffffff' } })
+const flyers = join(out, 'flyers')
+mkdirSync(flyers, { recursive: true })
+for (const lang of Object.keys(FLYER)) {
+  pdf(flyerHtml(lang, qrSite), join(flyers, `flyer-a6-${lang}.pdf`))
+  pdf(flyerSheetHtml(lang, qrSite), join(flyers, `flyers-4-per-a4-${lang}.pdf`))
+  // 105 x 148 mm at 96 px/in = 397 x 559 px; drawn at 3x for checking / sending.
+  shot(flyerHtml(lang, qrSite).replace('<style>', '<style>html{zoom:3}'), join(flyers, `flyer-a6-${lang}.png`), 1191, 1677)
+}
+
+console.log(`Share kit for ${RATE_URL}:\n  public/og.png\n  share-kit/poster-a5.pdf, poster-a5.png, share-square.png, share-story.png, qr-rate.svg, qr-rate.png
+  share-kit/flyers/ (A6 flyer + 4-per-A4 sheet, CA/ES/EN; QR = ${SITE_URL})`)
