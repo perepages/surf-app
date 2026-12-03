@@ -33,7 +33,15 @@ export const IconStar = ({ className, size, filled }: P & { filled?: boolean }) 
 export const IconSliders = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M4 6h7M15 6h1M4 14h1M9 14h7" /><circle cx="13" cy="6" r="2" /><circle cx="7" cy="14" r="2" /></svg>
 )
-export const IconBack = ({ className, size }: P) => (
+/** Arrow down into a tray: install / add to the phone. */
+export const IconInstall = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M10 3.5v9M6 8.5l4 4 4-4M4 13.5v2.5h12v-2.5" /></svg>
+)
+/** iOS-style share: square with an arrow out of the top. */
+export const IconShare = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M10 12.5V3M6.5 6.5 10 3l3.5 3.5M7 9.5H5v8h10v-8h-2" /></svg>
+)
+export const IconBack =({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M12 4.5 6.5 10l5.5 5.5" /></svg>
 )
 export const IconWarn = ({ className, size }: P) => (

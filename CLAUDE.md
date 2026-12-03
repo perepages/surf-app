@@ -1529,6 +1529,17 @@ Money
   was not built. Same day: privacy page no longer says comments are shown publicly (wrong since
   0.9.0): now private, only the admin can read them.
   **Released 2026-12-02 as app 0.10.2** (PR from `demo/new-design`).
+- [x] Install button (2026-12-03, released as app 0.10.3). `lib/install.ts`
+  (imported first in `main.tsx`) keeps Chrome/Edge/Samsung's `beforeinstallprompt` and opens the
+  browser's own install dialog from a tap; iPhone/iPad and other Android browsers get a lazy
+  `components/InstallSheet.tsx` with the steps (Share > Add to Home Screen / browser menu). Shown:
+  phones/tablets = a slim "Put it on your phone: Install app" strip under the top bar with ✕
+  (`surf:install-strip-hidden`); desktop = an icon next to "Your surf" (only when Chrome offers
+  it; the 1280 px bar has no room for a label); How to use page = a solid button. Hidden when
+  opened from the icon or after an install. Strings EN/CA/ES (`t.install`). Checked in the dev
+  app at 375 + 1280 px with a faked install event and a faked iPhone (Android steps, iPhone
+  steps, dialog called, ✕ remembered, no sideways scroll); `tsc`, lint, build, `csp:smoke` pass.
+  Not tried on a real phone (the real event only fires on the live https site).
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { AppFailed, ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { startUsageCounts } from './lib/analytics.ts'
+import './lib/install.ts' // listen for the browser's install offer from the start
 
 // /admin: the password-protected admin page (its code is only downloaded there).
 const isAdmin = window.location.pathname.replace(/\/+$/, '') === '/admin'

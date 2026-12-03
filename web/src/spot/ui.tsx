@@ -5,12 +5,14 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ErrorBoundary, SectionFailed } from '../components/ErrorBoundary'
 import { prefsSummary, usePrefs } from '../lib/prefs'
 import { linkClick, spotPath } from '../lib/route'
-import { IconBack, IconSliders } from './Icons'
+import { promptInstall, useInstallMode } from '../lib/install'
+import { IconBack, IconCross, IconInstall, IconSliders } from './Icons'
 import { Logo } from './Logo'
 import { SPOT_DESIGN } from './spotDesign'
 import { LANGS, useLang, type Lang, type Strings } from './strings'
 
 const PrefsSheet = lazy(() => import('../components/PrefsSheet').then((m) => ({ default: m.PrefsSheet })))
+const InstallSheet = lazy(() => import('../components/InstallSheet').then((m) => ({ default: m.InstallSheet })))
 
 /** Name without the "(beach)" part, and the beach on its own. */
 export const splitName = (name: string) => ({
@@ -245,6 +247,7 @@ export function TopBar({ current, page = null }: { current: string | null; page?
             </ul>
           </nav>
         )}
+        <InstallStrip />
       </div>
 
       {/* Desktop (from 1280 px: below that the five spot names + page links don't fit one row) */}
@@ -263,6 +266,7 @@ export function TopBar({ current, page = null }: { current: string | null; page?
             <IconSliders size={16} className="shrink-0" />
             <span className="truncate">{t.yourSurf}</span>
           </button>
+          <InstallButton variant="bar" />
         </div>
         <a href="/" onClick={linkClick} className="text-foam" aria-label={t.allSpots}>
           <Logo />
@@ -299,6 +303,87 @@ function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void 
           {l}
         </button>
       ))}
+    </div>
+  )
+}
+
+/**
+ * "Install app": opens the browser's own install dialog where there is one (Chrome, Edge,
+ * Samsung), else a sheet with the steps (iPhone: Share > Add to Home Screen; other Android
+ * browsers: the menu). Renders nothing when the app is installed or can't be installed here.
+ * 'bar' = icon only (desktop top bar, which is full at 1280 px); 'link' = the phone strip's text;
+ * 'solid' = a full button for pages.
+ */
+export function InstallButton({ variant }: { variant: 'bar' | 'solid' | 'link' }) {
+  const [, t] = useLang()
+  const mode = useInstallMode()
+  const [open, setOpen] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  if (!mode && !open) return null
+  const onClick = () => {
+    if (mode === 'prompt') return void promptInstall()
+    setLoaded(true)
+    setOpen(true)
+  }
+  const cls =
+    variant === 'bar'
+      ? 'grid size-11 shrink-0 place-items-center rounded-[2px] text-mist hover:bg-inner hover:text-foam'
+      : variant === 'link'
+        ? 'flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left font-semibold text-foam'
+        : 'inline-flex min-h-11 items-center gap-2 rounded-[2px] bg-foam px-5 font-semibold text-[var(--on-solid)]'
+  return (
+    <>
+      {mode && (
+        <button type="button" onClick={onClick} aria-haspopup={mode === 'prompt' ? undefined : 'dialog'} aria-label={t.install.button} title={t.install.button} className={cls}>
+          <IconInstall size={variant === 'bar' ? 16 : 18} className="shrink-0" />
+          {variant === 'link' ? (
+            <span className="min-w-0">
+              {t.install.strip} <span className="whitespace-nowrap text-accent underline underline-offset-4">{t.install.button}</span>
+            </span>
+          ) : variant === 'solid' ? (
+            t.install.button
+          ) : null}
+        </button>
+      )}
+      {loaded && (
+        <ErrorBoundary name="Install" fallback={<SectionFailed what="the install steps" />}>
+          <Suspense fallback={null}>
+            <InstallSheet open={open} ios={mode === 'ios'} onClose={() => setOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+    </>
+  )
+}
+
+const STRIP_HIDDEN = 'surf:install-strip-hidden'
+
+/** Phones / tablets: a slim "Put it on your phone · Install app" line under the top bar, with ✕. */
+function InstallStrip() {
+  const [, t] = useLang()
+  const mode = useInstallMode()
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(STRIP_HIDDEN) === '1'
+    } catch {
+      return false
+    }
+  })
+  if (!mode || hidden) return null
+  const hide = () => {
+    setHidden(true)
+    try {
+      localStorage.setItem(STRIP_HIDDEN, '1')
+    } catch {
+      // private mode: hidden until the page reloads
+    }
+  }
+  return (
+    <div className="flex items-center gap-2 border-b border-line text-sm">
+      <InstallButton variant="link" />
+      <button type="button" onClick={hide} aria-label={t.install.hide} title={t.install.hide} className="grid size-11 shrink-0 place-items-center text-mist hover:text-foam">
+        <IconCross size={16} />
+      </button>
     </div>
   )
 }
