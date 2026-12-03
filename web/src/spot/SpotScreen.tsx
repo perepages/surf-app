@@ -557,10 +557,16 @@ function HourSummary(p: {
   const unit = 'ml-1 text-[13px] text-mist'
   const small = 'text-[12.5px] text-stone2'
 
+  // Phones/tablets: a 2-column grid. Row 1 = time | open sea; then one row each for waves, wind
+  // and tide, numbers in the left column and the drawing filling the right one.
+  // Desktop (lg): one row of 5 columns, small drawings beside the numbers (as before).
+  const row = 'col-span-2 grid grid-cols-2 items-center gap-x-4 lg:col-span-1 lg:flex'
+  const pic = 'flex min-w-0 justify-center'
+
   return (
     <div
       aria-live="polite"
-      className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 border-b border-line pb-5 lg:grid-cols-[0.7fr_1.25fr_0.95fr_1.75fr_1.45fr] lg:items-start lg:gap-x-6"
+      className="mt-5 grid grid-cols-2 gap-x-4 gap-y-6 border-b border-line pb-5 lg:grid-cols-[0.7fr_1.25fr_0.95fr_1.75fr_1.45fr] lg:items-start lg:gap-x-6 lg:gap-y-5"
     >
       <div>
         <p className={label}>{isToday ? t.today : `${wd(t, hour.time, tz)} ${dayOfMonth(hour.time, tz)}`}</p>
@@ -574,24 +580,26 @@ function HourSummary(p: {
         )}
       </div>
 
-      <div>
-        <p className={label}>
-          {t.waves} · {t.size.atBeach}
-        </p>
-        <div className="flex items-end gap-3">
+      <div className={`${row} max-lg:order-1 lg:items-end lg:gap-3`}>
+        <div className="min-w-0">
+          <p className={label}>
+            {t.waves} · {t.size.atBeach}
+          </p>
           <p className={`${big} whitespace-nowrap`}>
             {band ? band.range : num(hour.waveHeight)}
             <span className={unit}>m</span>
           </p>
-          <span className="block h-11 w-20 min-w-0 shrink text-foam sm:w-24">
+          {band && <p className={small}>{t.size.words[band.idx]}</p>}
+        </div>
+        <div className={`${pic} text-foam lg:h-11 lg:w-24 lg:shrink`}>
+          <span className="block aspect-[140/64] w-full lg:aspect-auto lg:h-full">
             <BeachWave meters={breakingOf(p.score)} label={band ? `${band.range} m` : ''} />
           </span>
         </div>
-        {band && <p className={small}>{t.size.words[band.idx]}</p>}
       </div>
 
       {hour.waveHeight != null && (
-        <div className="col-span-2 sm:col-span-1">
+        <div>
           <p className={label}>{t.openSea}</p>
           <p className={big}>
             {num(hour.waveHeight)}
@@ -608,8 +616,8 @@ function HourSummary(p: {
       )}
 
       {hour.windSpeed != null && (
-        <div className="col-span-2 flex items-center justify-between gap-3 lg:col-span-1 lg:justify-start">
-          <div className="flex flex-col gap-1">
+        <div className={`${row} max-lg:order-2 lg:items-center lg:gap-3`}>
+          <div className="flex min-w-0 flex-col gap-1">
             <p className={label}>{t.wind}</p>
             <p className={big}>
               {Math.round(hour.windSpeed)}
@@ -625,13 +633,15 @@ function HourSummary(p: {
             {ws && <span className={`self-start rounded-[2px] px-2 py-0.5 text-xs font-bold ${REL_TAG[ws.rel]}`}>{t.wind5[ws.state]}</span>}
             {hour.windGusts != null && <p className="font-mono text-[12px] text-mist">{t.gust(Math.round(hour.windGusts))}</p>}
           </div>
-          <MiniRose t={t} facing={facing} window={p.window} swell={dir} wind={hour.windDirection} rel={rel} className="size-[112px] shrink-0" />
+          <div className={pic}>
+            <MiniRose t={t} facing={facing} window={p.window} swell={dir} wind={hour.windDirection} rel={rel} className="aspect-square w-full max-w-[150px] shrink-0 lg:size-[112px] lg:max-w-none" />
+          </div>
         </div>
       )}
 
       {hour.tide != null && (
-        <div className="col-span-2 flex items-end gap-4 lg:col-span-1">
-          <div className="shrink-0">
+        <div className={`${row} max-lg:order-3 lg:items-end lg:gap-4`}>
+          <div className="min-w-0 shrink-0">
             <p className={label}>{t.tide}</p>
             <p className={big}>
               {tideCm(hour.tide)}
@@ -640,11 +650,11 @@ function HourSummary(p: {
             {trend && <p className={small}>{trend}</p>}
           </div>
           {p.day && (
-            <div className="min-w-0 flex-1">
-              <div className="max-w-[220px] overflow-hidden">
-                <TideMini hours={p.day.hours} now={hour.time} timezone={tz} />
+            <div className="min-w-0 lg:flex-1">
+              <div className="lg:max-w-[220px]">
+                <TideMini hours={p.day.hours} now={hour.time} timezone={tz} className="block h-auto w-full lg:h-[30px] lg:w-[140px]" />
               </div>
-              {range != null && <p className="text-[11px] text-mist">{t.tideRange(range)}</p>}
+              {range != null && <p className="text-center text-[11px] text-mist lg:text-left">{t.tideRange(range)}</p>}
             </div>
           )}
         </div>
@@ -662,7 +672,7 @@ function BeachWave({ meters, label }: { meters: number | null; label: string }) 
   const a = m * 20
   const base = 60
   return (
-    <svg viewBox="0 0 140 64" className="h-full w-full max-w-[220px]" role="img" aria-label={label}>
+    <svg viewBox="0 0 140 64" className="h-full w-full" role="img" aria-label={label}>
       <path
         d={`M0 ${base} C 14 ${base} 24 ${base - a} 46 ${base - a} C 62 ${base - a} 66 ${base - a * 0.55} 72 ${base} Z`}
         fill="currentColor"
