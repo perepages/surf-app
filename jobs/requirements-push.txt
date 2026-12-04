@@ -6,4 +6,4 @@ pywebpush==2.0.3
 # can't break overnight on a new release. py-vapid must read our raw 32-byte private key.
 py-vapid>=1.9,<2
 http-ece>=1.1,<2
-cryptography>=42,<51
+cryptography>=50.0.2,<51
