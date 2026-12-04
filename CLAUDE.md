@@ -1587,6 +1587,21 @@ Money
   expires 2027-11-26), everyday commands, release steps, health check, AI state, next steps,
   and what lives only on the laptop (`.env`: keep a copy in a password manager) or on claude.ai
   (4 design artifacts, links listed). My Claude memory folder was empty: nothing outside the repo.
+- [x] UX-laws pass (2026-12-04, app 0.10.5, pushed on `demo/new-design`, not released): 8 changes tried with on/off
+  switches in the dev app, 7 kept by me (the hour-summary fade was dropped; switch code removed).
+  `index.css` (end): every button/link/summary/label fades colour in 150 ms (base layer, so a
+  component's own `transition-*` wins); buttons + button-like links shrink to 97% while pressed
+  (`scale`, 60 ms); `.ux-pop` = overshoot pop (280 ms); `.ux-hit` = invisible extra tap room
+  (-10/-6 px); `.ux-hit-lang` = CA/ES/EN 44 px tall. All motion off under reduced motion.
+  `components/Pop.tsx`: pops when `on` turns true (never on page load): rating 1-5 in the sheet and
+  in "Rate your session", Save star, home stars. Hour grid: each hour's button is the whole
+  column (base + 5 steps tall), bar inside; the selection ring is a shared `layoutId` that slides
+  between hours. `components/SheetDrag.tsx`: grab bar on the 4 sheets (rate, alert, Your surf,
+  install); dragging the bar/header down > 110 px (or a flick) closes, content still scrolls.
+  Larger tap room on "Better right now", "See every hour" and the sheets' Done. Checked in the
+  dev app at 375 px (column taps, ring, swipe close, no sideways scroll, no console errors);
+  `tsc`, lint (one new fast-refresh warning in SheetDrag.tsx), build, `csp:smoke` pass. Not
+  checked on a real phone.
 - [ ] Barcelona city beach cams (found 2026-11-22): `https://www.barcelona.cat/sites/default/files/clabsa/camaraN.jpg`,
   N = 1-6, shown on barcelona.cat "Banys i platges": 1 + 2 Somorrostro (1 looks SW over
   Barceloneta), 3 + 4 Port Olímpic, 5 Nova Icària, 6 Bogatell. 1624x1234 or 2452x2056, people on

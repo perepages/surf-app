@@ -5,6 +5,8 @@
 // Scores come from resolveScore (same as everywhere). Strings: ./strings.ts (en / ca / es).
 // Per-spot presentation settings (photo, beach facing, swell window): ./spotDesign.ts.
 
+import { Pop } from '../components/Pop'
+import { m } from 'framer-motion'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { ErrorBoundary, SectionFailed } from '../components/ErrorBoundary'
 import { useFavourites } from '../lib/favourites'
@@ -445,7 +447,7 @@ function Hero(p: {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {lvl && <span className="rounded-[2px] border border-foam/40 px-2 py-0.5 text-xs font-semibold">{t.level[lvl]}</span>}
           {p.better && (
-            <a href={spotPath(p.better.slug)} onClick={linkClick} className="relative z-10 text-sm font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent">
+            <a href={spotPath(p.better.slug)} onClick={linkClick} className="ux-hit relative z-10 text-sm font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent">
               {t.better(p.better.name, p.better.v, t.scale[p.better.v])} →
             </a>
           )}
@@ -478,7 +480,9 @@ function Hero(p: {
           aria-pressed={p.favourite}
           className={`flex h-12 items-center gap-2 rounded-[2px] bg-sea/70 px-4 text-[15px] font-semibold hover:text-foam ${p.favourite ? 'text-accent' : 'text-stone2'}`}
         >
-          <IconStar size={17} filled={p.favourite} />
+          <Pop on={p.favourite}>
+            <IconStar size={17} filled={p.favourite} />
+          </Pop>
           {p.favourite ? t.saved : t.save}
         </button>
       </div>
@@ -1043,12 +1047,27 @@ function HourByHour(p: {
                   onClick={() => p.onPick(h.time)}
                   aria-pressed={sel}
                   aria-label={`${hhmm(h.time, tz)}: ${v} / 5, ${t.scale[v]}${h.isDay ? '' : `, ${t.night}`}${skyLabel(t, h)}`}
-                  className={`relative flex items-start justify-center rounded-[4px] pt-1 font-mono text-[11px] font-medium sm:text-xs ${BAR_BG[v]} ${h.isDay ? '' : 'opacity-60'} ${sel ? 'outline-2 outline-offset-2 outline-foam' : ''}`}
-                  style={{ height: `calc(var(--bar-base) + ${v} * var(--bar-step))` }}
+                  // The whole column is the tap target (a low score's short bar is easy to miss).
+                  className="flex items-end"
+                  style={{ height: 'calc(var(--bar-base) + 5 * var(--bar-step))' }}
                 >
-                  {!h.isDay && <span className="night-hatch absolute inset-0 rounded-[4px]" aria-hidden />}
-                  <span className="relative">{v}</span>
-                  {isNow && <span className="absolute -top-2.5 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-foam" aria-hidden />}
+                  <span
+                    className={`relative flex w-full items-start justify-center rounded-[4px] pt-1 font-mono text-[11px] font-medium sm:text-xs ${BAR_BG[v]} ${h.isDay ? '' : 'opacity-60'} `}
+                    style={{ height: `calc(var(--bar-base) + ${v} * var(--bar-step))` }}
+                  >
+                    {!h.isDay && <span className="night-hatch absolute inset-0 rounded-[4px]" aria-hidden />}
+                    <span className="relative">{v}</span>
+                    {isNow && <span className="absolute -top-2.5 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-foam" aria-hidden />}
+                    {/* The selection ring slides from the last picked hour (shared layoutId). */}
+                    {sel && (
+                      <m.span
+                        layoutId="hour-ring"
+                        className="pointer-events-none absolute -inset-1 rounded-[6px] border-2 border-foam"
+                        transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }}
+                        aria-hidden
+                      />
+                    )}
+                  </span>
                 </button>
               )
             })}
@@ -1418,7 +1437,7 @@ function RateBlock(p: {
                 onClick={() => p.setPicked(v)}
                 className={`size-14 rounded-[2px] border font-mono text-xl font-medium tnum ${p.picked === v ? 'border-accent bg-accent text-abyss' : 'border-line hover:border-foam'}`}
               >
-                {v}
+                <Pop on={p.picked === v}>{v}</Pop>
               </button>
             ))}
           </div>
@@ -1576,7 +1595,7 @@ function Week(p: {
                   </div>
                   <p className="mt-2.5 text-[13.5px] text-stone2">
                     {skyText && `${skyText}. `}
-                    <button type="button" onClick={() => p.onPick(run.start.time)} className="font-semibold text-foam underline decoration-accent decoration-2 underline-offset-4">
+                    <button type="button" onClick={() => p.onPick(run.start.time)} className="ux-hit font-semibold text-foam underline decoration-accent decoration-2 underline-offset-4">
                       {t.seeHours} →
                     </button>
                   </p>

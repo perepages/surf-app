@@ -2,6 +2,7 @@
 // changes the GO / MAYBE / SKIP and the warnings at once (every screen).
 
 import { AnimatePresence, m } from 'framer-motion'
+import { GrabBar, useSheetDrag } from './SheetDrag'
 import { useEffect, useRef } from 'react'
 import { MAX_WAVE_CHOICES, usePrefs } from '../lib/prefs'
 import { LEVEL_MAX_M, type Level } from '../scoring/physics'
@@ -45,10 +46,12 @@ function Sheet({ onClose }: Props) {
     }
   }, [onClose])
 
+  const drag = useSheetDrag(onClose)
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center">
       <m.div className="absolute inset-0 bg-abyss/75" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
       <m.div
+        {...drag.sheet}
         role="dialog"
         aria-modal="true"
         aria-labelledby="prefs-title"
@@ -58,11 +61,12 @@ function Sheet({ onClose }: Props) {
         exit={{ y: '100%' }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-2 sm:px-8">
+        <GrabBar />
+        <div {...drag.handle} className="flex items-center justify-between px-5 pt-2 pb-2 sm:px-8">
           <h2 id="prefs-title" ref={heading} tabIndex={-1} className="font-display text-3xl font-extrabold outline-none">
             {t.title}
           </h2>
-          <button type="button" onClick={onClose} className="rounded-full px-3 py-1.5 font-semibold text-foam hover:bg-card">
+          <button type="button" onClick={onClose} className="ux-hit rounded-full px-3 py-1.5 font-semibold text-foam hover:bg-card">
             {t.done}
           </button>
         </div>

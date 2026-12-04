@@ -298,7 +298,7 @@ function LangToggle({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void 
           type="button"
           aria-pressed={lang === l}
           onClick={() => setLang(l)}
-          className={`h-10 w-9 shrink-0 uppercase underline-offset-[6px] ${lang === l ? 'text-foam underline decoration-accent decoration-2' : 'text-mist hover:text-foam'}`}
+          className={`ux-hit-lang h-10 w-9 shrink-0 uppercase underline-offset-[6px] ${lang === l ? 'text-foam underline decoration-accent decoration-2' : 'text-mist hover:text-foam'}`}
         >
           {l}
         </button>

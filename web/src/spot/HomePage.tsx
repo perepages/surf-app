@@ -15,6 +15,7 @@ import { seriesOf } from '../scoring/physics'
 import { resolveScore } from '../scoring/resolveScore'
 import type { Score, ScoreValue } from '../scoring/types'
 import { IconStar } from './Icons'
+import { Pop } from '../components/Pop'
 import { designFor } from './spotDesign'
 import { breakingOf, levelOf, nextGoodWindow, sizeBand, surfaceIdx, windState, type Window } from './surfWords'
 import { useLang, windName, type Strings } from './strings'
@@ -371,7 +372,9 @@ const SpotRow = memo(function SpotRow({ t, s, onStar }: { t: Strings; s: RankedS
             aria-label={s.favourite ? t.home.removeFav(name) : t.home.addFav(name)}
             className={`grid size-11 place-items-center rounded-[2px] hover:bg-inner ${s.favourite ? 'text-accent' : 'text-mist'}`}
           >
-            <IconStar size={20} filled={s.favourite} />
+            <Pop on={s.favourite}>
+              <IconStar size={20} filled={s.favourite} />
+            </Pop>
           </button>
           <a
             href={spotPath(s.spot.id)}
