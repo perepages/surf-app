@@ -28,17 +28,35 @@ const RECORD = `
 
 async function main() {
   const profile = mkdtempSync(join(tmpdir(), 'csp-smoke-'))
-  const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' })
+  // On GitHub's Linux runners Chrome's sandbox can't start (user namespaces are restricted), so
+  // CI runs without it. Only our own local build is opened, so that's fine for this test.
+  const linuxCi = process.platform === 'linux' && !!process.env.CI
+  const args = ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check',
+    ...(linuxCi ? ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] : []), 'about:blank']
+  const proc = spawn(CHROME, args, { stdio: ['ignore', 'ignore', 'pipe'] })
+  let chromeErr = ''
+  proc.stderr.on('data', (d) => (chromeErr = (chromeErr + d).slice(-4000)))
+  let exited = null
+  proc.on('exit', (code) => (exited = code))
+  proc.on('error', (e) => {
+    chromeErr += e.message
+    exited = -1
+  })
   let ws
-  for (let i = 0; i < 50 && !ws; i++) {
+  // Up to 30 s: a cold runner can be slow to start a browser.
+  for (let i = 0; i < 150 && !ws && exited === null; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
       ws = list.find((t) => t.type === 'page')?.webSocketDebuggerUrl
     } catch { /* starting */ }
     if (!ws) await sleep(200)
   }
-  if (!ws) throw new Error('browser did not start')
+  if (!ws) {
+    console.error(`Chrome: ${CHROME}${exited !== null ? ` (exited with code ${exited})` : ''}\n${chromeErr || '(no output)'}`)
+    proc.kill()
+    throw new Error('browser did not start')
+  }
   const sock = new WebSocket(ws)
   await new Promise((r) => (sock.onopen = r))
   let id = 0

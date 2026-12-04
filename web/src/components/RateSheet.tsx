@@ -1,4 +1,6 @@
 import { AnimatePresence, m } from 'framer-motion'
+import { GrabBar, useSheetDrag } from './SheetDrag'
+import { Pop } from './Pop'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   COMMENT_MAX,
@@ -110,6 +112,7 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
     }
   }
 
+  const drag = useSheetDrag(onClose)
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center">
       <m.div
@@ -121,6 +124,7 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
         aria-hidden
       />
       <m.div
+        {...drag.sheet}
         role="dialog"
         aria-modal="true"
         aria-labelledby="rate-title"
@@ -130,11 +134,12 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
         exit={{ y: '100%' }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-2 sm:px-8">
+        <GrabBar />
+        <div {...drag.handle} className="flex items-center justify-between px-5 pt-2 pb-2 sm:px-8">
           <h2 id="rate-title" ref={heading} tabIndex={-1} className="font-display text-3xl font-extrabold outline-none">
             {status.kind === 'done' ? t.thanks : t.title}
           </h2>
-          <button type="button" onClick={onClose} className="rounded-full px-3 py-1.5 text-mist hover:text-foam">
+          <button type="button" onClick={onClose} className="ux-hit rounded-full px-3 py-1.5 text-mist hover:text-foam">
             {t.close}
           </button>
         </div>
@@ -191,7 +196,9 @@ function Sheet({ onClose, spot, forecast, scores, now, onSent, initialOverall }:
                         overall === v ? 'scale-105 ring-2 ring-foam ring-offset-2 ring-offset-deep' : overall ? 'opacity-60' : ''
                       }`}
                     >
-                      <span className="font-display text-4xl leading-none font-extrabold">{v}</span>
+                      <Pop on={overall === v}>
+                        <span className="font-display text-4xl leading-none font-extrabold">{v}</span>
+                      </Pop>
                       <span className="text-xs font-semibold">{page.scale[v]}</span>
                     </button>
                   ))}

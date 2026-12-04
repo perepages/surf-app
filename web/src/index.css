@@ -169,3 +169,49 @@ body {
 .leaflet-container {
   font-family: var(--font-sans);
 }
+
+/* ---- Motion + tap areas from the UX-laws review (2026-12-04). ---- */
+
+/* fade: colour changes ease in over 150 ms instead of jumping. In the base layer so a
+   component's own `transition-*` class still wins. */
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(button, a, summary, label) {
+      transition-property: color, background-color, border-color, text-decoration-color, opacity, scale;
+      transition-duration: 150ms;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* press: a quick squash while a finger or mouse is down. Uses `scale`, which adds to any
+     translate a component already has. */
+  :is(button, summary, a[class*='h-1'], a[class*='bg-foam']):not(:disabled):active {
+    scale: 0.97;
+    transition-duration: 60ms;
+  }
+
+  /* pop: overshoot then settle, on the moment something is chosen. */
+  @keyframes ux-pop {
+    0% { scale: 1; }
+    40% { scale: 1.22; }
+    100% { scale: 1; }
+  }
+  .ux-pop {
+    animation: ux-pop 280ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+}
+
+/* hit: invisible extra room around small targets (looks the same, easier to hit). */
+.ux-hit {
+  position: relative;
+}
+.ux-hit::after {
+  content: '';
+  position: absolute;
+  inset: -10px -6px;
+}
+.ux-hit-lang {
+  height: 44px;
+}
