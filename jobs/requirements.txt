@@ -3,8 +3,8 @@
 # so the versions here must match the machine that trains (GitHub Actions) and any that loads
 # models. These are the versions on the dev machine (Python 3.10) and they install on 3.11.
 # The collectors (collect*.py, explore.py, import_past.py) need only the standard library.
-scikit-learn==1.4.2
+scikit-learn==1.9.1
 numpy==1.23.5
-scipy==1.13.0
-joblib==1.4.0
+scipy==1.18.1
+joblib==1.6.0
 # Later: ultralytics (YOLO crowd counting) — install the CPU build of torch in Actions.
