@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { adminRpc, sendLink, SignedOut, signOut, takeSessionFromUrl } from '../lib/adminAuth'
 import { shapeUsage, type UsageRow } from '../lib/adminUsage'
-import { CROWDS, SURFACES, WAVE_SIZES } from '../lib/ratings'
-import { SCORE_CLASS } from './ScoreChip'
+import { AdminRatingRow, type AdminRating } from './AdminRatingRow'
 import { UsagePanel, type Usage } from './AdminUsage'
 
 // /admin: free-plan usage, visit counts and the latest ratings, with a button to hide spam.
@@ -20,29 +19,11 @@ interface Day {
   ratings: number
   hidden: number
 }
-interface Rating {
-  id: number
-  spot_id: string
-  surfed_at: string
-  created_at: string
-  overall: number
-  wave_size: string | null
-  surface: string | null
-  crowd: string | null
-  comment: string | null
-  source: string
-  device: string | null
-  near_beach: boolean | null
-  app_version: string | null
-  hidden: boolean
-}
 interface Summary {
   days: Day[]
-  latest: Rating[]
+  latest: AdminRating[]
   ratingsCapped?: boolean
 }
-
-const SCORE_BG = SCORE_CLASS as Record<number, string>
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(
@@ -50,7 +31,6 @@ const when = (iso: string) =>
   )
 const dayLabel = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${day}T00:00:00Z`))
-const label = (items: readonly { id: string; label: string }[], id: string | null) => (id ? (items.find((i) => i.id === id)?.label ?? id) : null)
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
@@ -260,42 +240,10 @@ export default function AdminPage() {
 
       <Section title={`Latest ${data?.latest.length ?? 0} ratings`}>
         {data?.latest.length === 0 && <p className="text-mist">No ratings yet.</p>}
+        {data?.latest.length ? <p className="mb-3 text-sm text-mist">Click any rating to expand its stored forecast, weather, buoy and cam context.</p> : null}
         <ul className="space-y-3">
           {data?.latest.map((r) => (
-            <li key={r.id} className={`rounded-xl border border-kelp p-3 ${r.hidden ? 'opacity-50' : ''}`}>
-              <div className="flex flex-wrap items-start gap-3">
-                <span className={`grid size-11 shrink-0 place-items-center rounded-lg font-display text-2xl font-extrabold ${SCORE_BG[r.overall]}`}>
-                  {r.overall}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    Surfed {when(r.surfed_at)}
-                    {r.hidden && <span className="ml-2 rounded bg-coral px-1.5 py-0.5 text-xs text-abyss">hidden</span>}
-                  </p>
-                  <p className="text-sm text-mist">
-                    {[label(WAVE_SIZES, r.wave_size), label(SURFACES, r.surface), label(CROWDS, r.crowd) && `crowd: ${label(CROWDS, r.crowd)}`]
-                      .filter(Boolean)
-                      .join(' · ') || 'No details'}
-                  </p>
-                  {r.comment && <p className="mt-1.5 break-words">“{r.comment}”</p>}
-                  <p className="mt-1.5 text-xs text-mist">
-                    #{r.id} · sent {when(r.created_at)} · {r.source}
-                    {r.device && ` · device ${r.device}…`}
-                    {r.near_beach && ' · at the beach'}
-                    {r.app_version && ` · v${r.app_version}`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void setHidden(r.id, !r.hidden)}
-                  className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold ${
-                    r.hidden ? 'border border-kelp hover:border-mist' : 'bg-coral text-abyss hover:opacity-90'
-                  }`}
-                >
-                  {r.hidden ? 'Show again' : 'Hide as spam'}
-                </button>
-              </div>
-            </li>
+            <AdminRatingRow key={r.id} rating={r} onToggleHidden={(id, h) => void setHidden(id, h)} formatWhen={when} />
           ))}
         </ul>
       </Section>
