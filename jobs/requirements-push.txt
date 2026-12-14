@@ -1,7 +1,7 @@
 # Surf alerts (jobs/notify.py): web push encryption + VAPID signing.
 # Installed ONLY inside GitHub Actions (collect.yml), never locally and never in
 # jobs/requirements.txt (decided 2026-11-22). notify.py --dry-run works without it.
-pywebpush==2.0.3
+pywebpush==2.5.0
 # Its sub-dependencies, capped below their next major version so an unattended hourly run
 # can't break overnight on a new release. py-vapid must read our raw 32-byte private key.
 py-vapid>=1.9,<2
